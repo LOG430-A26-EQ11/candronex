@@ -1,0 +1,10 @@
+# Drones enregistrés : l'identité seulement. Les slices sont dans slices.yaml.
+# Relu automatiquement à chaque modification : ni recompilation ni redémarrage.
+# Un drone sans k/opc prend les valeurs de defaults ; sans msisdn, « 0900 » suivi
+# des six derniers chiffres de l'IMSI. Ajouter un drone : drones_register, ou une
+# ligne « - imsi: "…" » ci-dessous.
+defaults:
+  k: "8baf473f2f8fd09487cccbd7097c6862"
+  opc: "8e27b6af0e692e750f32667a3b14605d"
+drones:
+  - imsi: "208930000000101"

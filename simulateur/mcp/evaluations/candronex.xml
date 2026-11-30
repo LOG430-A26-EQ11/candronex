@@ -1,0 +1,44 @@
+<!-- Questions en lecture seule sur la configuration livrée (config/drones.yaml, config/slices.yaml).
+     Elles se résolvent avec drones_get, drones_list, slices_list_catalog et slices_get. -->
+<evaluation>
+  <qa_pair>
+    <question>How many slice specifications does the catalog offer?</question>
+    <answer>2</answer>
+  </qa_pair>
+  <qa_pair>
+    <question>What is the 5QI of the commande-controle slice specification?</question>
+    <answer>80</answer>
+  </qa_pair>
+  <qa_pair>
+    <question>Which DNN belongs to the slice specification with SST 1 and SD 000002?</question>
+    <answer>droneimg</answer>
+  </qa_pair>
+  <qa_pair>
+    <question>Which DNN belongs to the slice specification with SST 2?</question>
+    <answer>dronecmd</answer>
+  </qa_pair>
+  <qa_pair>
+    <question>What is the ARP priority of the imagerie slice specification?</question>
+    <answer>8</answer>
+  </qa_pair>
+  <qa_pair>
+    <question>What downlink session AMBR does the imagerie slice specification allow?</question>
+    <answer>200 Mbps</answer>
+  </qa_pair>
+  <qa_pair>
+    <question>What is the S-NSSAI key of the imagerie slice specification?</question>
+    <answer>01000002</answer>
+  </qa_pair>
+  <qa_pair>
+    <question>What is the MSISDN of drone 208930000000101?</question>
+    <answer>090000101</answer>
+  </qa_pair>
+  <qa_pair>
+    <question>Which slice specifications does drone 208930000000101 have, in catalog order?</question>
+    <answer>commande-controle, imagerie</answer>
+  </qa_pair>
+  <qa_pair>
+    <question>What is the SUPI of drone 208930000000101?</question>
+    <answer>imsi-208930000000101</answer>
+  </qa_pair>
+</evaluation>

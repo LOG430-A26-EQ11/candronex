@@ -1,0 +1,295 @@
+name: drone-simulator
+
+# Tout CanDroneX dans un seul compose :
+#   - le cœur 5G Open5GS (PLMN 208/93, DNN dronecmd et droneimg) ;
+#   - le gNB UERANSIM partagé, qui annonce les slices du catalogue ;
+#   - le serveur CanDroneX : MCP (8090, 8443) et REST (8091) ;
+#   - la sonde de sessions, qui publie les événements sur /events (events_list_recent) ;
+#   - avec le profil « events » : Kafka, où la sonde publie aussi les événements.
+#
+#   docker compose up -d --build                     cœur + gNB + serveur + sonde
+#   docker compose --profile events up -d --build    + Kafka
+#   docker compose --profile events down             le serveur éteint d'abord ses drones
+#
+# Les drones ne sont pas des services : le serveur crée un conteneur UE par drone allumé (image
+# candronex-ueransim:local, étiquette candronex.role=drone) et le supprime quand le drone s'éteint.
+# Les adresses fixes sont sous 10.33.33.128 ; Docker donne les autres à partir de 10.33.33.128.
+
+services:
+
+  # ------------------------------------------------------------------ cœur 5G Open5GS
+
+  mongodb:
+    image: mongo:6.0
+    container_name: ogs-mongodb
+    healthcheck:
+      test: ["CMD", "mongosh", "--quiet", "--eval", "db.adminCommand('ping').ok"]
+      interval: 3s
+      timeout: 5s
+      retries: 30
+    networks:
+      open5gs:
+        ipv4_address: 10.33.33.2
+
+  webui:
+    image: borieher/webui:v2.7.6
+    container_name: ogs-webui
+    environment:
+      DB_URI: mongodb://mongodb/open5gs
+      HOSTNAME: 0.0.0.0
+      PORT: "9999"
+      NODE_ENV: dev
+    ports:
+      - "9999:9999"
+    depends_on:
+      mongodb:
+        condition: service_healthy
+    networks:
+      open5gs:
+        ipv4_address: 10.33.33.3
+
+  nrf:
+    image: borieher/nrf:v2.7.6
+    container_name: ogs-nrf
+    command: ["-c", "/etc/open5gs/custom/nrf.yaml"]
+    volumes:
+      - ./docker/open5gs/config/nrf.yaml:/etc/open5gs/custom/nrf.yaml:ro
+    networks:
+      open5gs:
+        ipv4_address: 10.33.33.10
+
+  ausf:
+    image: borieher/ausf:v2.7.6
+    container_name: ogs-ausf
+    command: ["-c", "/etc/open5gs/custom/ausf.yaml"]
+    volumes:
+      - ./docker/open5gs/config/ausf.yaml:/etc/open5gs/custom/ausf.yaml:ro
+    depends_on:
+      - nrf
+    networks:
+      open5gs:
+        ipv4_address: 10.33.33.11
+
+  udm:
+    image: borieher/udm:v2.7.6
+    container_name: ogs-udm
+    command: ["-c", "/etc/open5gs/custom/udm.yaml"]
+    volumes:
+      - ./docker/open5gs/config/udm.yaml:/etc/open5gs/custom/udm.yaml:ro
+    depends_on:
+      - nrf
+    networks:
+      open5gs:
+        ipv4_address: 10.33.33.12
+
+  udr:
+    image: borieher/udr:v2.7.6
+    container_name: ogs-udr
+    command: ["-c", "/etc/open5gs/custom/udr.yaml"]
+    volumes:
+      - ./docker/open5gs/config/udr.yaml:/etc/open5gs/custom/udr.yaml:ro
+    depends_on:
+      mongodb:
+        condition: service_healthy
+      nrf:
+        condition: service_started
+    networks:
+      open5gs:
+        ipv4_address: 10.33.33.13
+
+  pcf:
+    image: borieher/pcf:v2.7.6
+    container_name: ogs-pcf
+    command: ["-c", "/etc/open5gs/custom/pcf.yaml"]
+    volumes:
+      - ./docker/open5gs/config/pcf.yaml:/etc/open5gs/custom/pcf.yaml:ro
+    depends_on:
+      mongodb:
+        condition: service_healthy
+      nrf:
+        condition: service_started
+    restart: on-failure
+    networks:
+      open5gs:
+        ipv4_address: 10.33.33.14
+
+  nssf:
+    image: borieher/nssf:v2.7.6
+    container_name: ogs-nssf
+    command: ["-c", "/etc/open5gs/custom/nssf.yaml"]
+    volumes:
+      - ./docker/open5gs/config/nssf.yaml:/etc/open5gs/custom/nssf.yaml:ro
+    depends_on:
+      - nrf
+    networks:
+      open5gs:
+        ipv4_address: 10.33.33.15
+
+  bsf:
+    image: borieher/bsf:v2.7.6
+    container_name: ogs-bsf
+    command: ["-c", "/etc/open5gs/custom/bsf.yaml"]
+    volumes:
+      - ./docker/open5gs/config/bsf.yaml:/etc/open5gs/custom/bsf.yaml:ro
+    depends_on:
+      - nrf
+    networks:
+      open5gs:
+        ipv4_address: 10.33.33.16
+
+  amf:
+    image: borieher/amf:v2.7.6
+    container_name: ogs-amf
+    command: ["-c", "/etc/open5gs/custom/amf.yaml"]
+    volumes:
+      - ./docker/open5gs/config/amf.yaml:/etc/open5gs/custom/amf.yaml:ro
+    depends_on:
+      - nrf
+    networks:
+      open5gs:
+        ipv4_address: 10.33.33.20
+
+  smf:
+    image: borieher/smf:v2.7.6
+    container_name: ogs-smf
+    command: ["-c", "/etc/open5gs/custom/smf.yaml"]
+    volumes:
+      - ./docker/open5gs/config/smf.yaml:/etc/open5gs/custom/smf.yaml:ro
+    depends_on:
+      - nrf
+      - upf
+    networks:
+      open5gs:
+        ipv4_address: 10.33.33.21
+
+  upf:
+    image: borieher/upf:v2.7.6
+    container_name: ogs-upf
+    command: ["-c", "/etc/open5gs/custom/upf.yaml"]
+    volumes:
+      - ./docker/open5gs/config/upf.yaml:/etc/open5gs/custom/upf.yaml:ro
+    cap_add:
+      - NET_ADMIN
+    devices:
+      - /dev/net/tun
+    privileged: true
+    networks:
+      open5gs:
+        ipv4_address: 10.33.33.22
+
+  # ------------------------------------------------------------------ radio : gNB UERANSIM partagé
+
+  # Construit aussi l'image candronex-ueransim:local, que le serveur utilise pour les conteneurs UE.
+  gnb:
+    build: ./docker/ueransim
+    image: candronex-ueransim:local
+    container_name: candronex-ueransim-gnb
+    command: ["bash", "/opt/UERANSIM/config/run-gnb.sh"]
+    volumes:
+      - ./docker/ueransim/gnb.yaml:/opt/UERANSIM/config/candronex-gnb.yaml:ro
+      - ./docker/ueransim/run-gnb.sh:/opt/UERANSIM/config/run-gnb.sh:ro
+    labels:
+      candronex.role: gnb
+    depends_on:
+      - amf
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "grep", "-q", "NG Setup procedure is successful", "/tmp/candronex-gnb.log"]
+      interval: 3s
+      timeout: 3s
+      retries: 40
+      start_period: 10s
+    networks:
+      open5gs:
+        ipv4_address: 10.33.33.30
+
+  # ------------------------------------------------------------------ CanDroneX : MCP et REST
+
+  server:
+    build:
+      context: .
+      dockerfile: docker/server/Dockerfile
+    image: candronex-server:local
+    container_name: candronex-server
+    environment:
+      SPRING_PROFILES_ACTIVE: api,mcp
+      SERVER_ADDRESS: 0.0.0.0
+      SERVER_PORT: "8090"
+      OPEN5GS_URL: http://webui:9999
+      UERANSIM_NETWORK: open5gs
+      CANDRONEX_PROBE_URL: http://session-probe:8095
+    ports:
+      - "127.0.0.1:8090:8090"      # MCP Streamable HTTP
+      - "127.0.0.1:8091:8091"      # REST
+      - "127.0.0.1:8443:8443"      # MCP en HTTPS
+    volumes:
+      - ./config:/app/config                              # drones.yaml et slices.yaml, relus à chaud
+      - ./docker/ueransim:/app/docker/ueransim:ro         # Dockerfile, si l'image UE manque
+      - /var/run/docker.sock:/var/run/docker.sock         # pour créer les conteneurs UE des drones
+    depends_on:
+      webui:
+        condition: service_started
+      gnb:
+        condition: service_started
+    stop_grace_period: 90s           # le temps d'éteindre proprement les drones allumés
+    networks:
+      - open5gs
+
+  # ------------------------------------------------------------------ événements
+
+  # Kafka est optionnel (profil events). Sans lui, la sonde garde les événements sur /events.
+  kafka:
+    image: apache/kafka:3.9.1
+    container_name: candronex-kafka
+    profiles: ["events"]
+    environment:
+      KAFKA_NODE_ID: 1
+      KAFKA_PROCESS_ROLES: broker,controller
+      KAFKA_LISTENERS: PLAINTEXT://:19092,CONTROLLER://:9093,PLAINTEXT_HOST://:9092
+      KAFKA_ADVERTISED_LISTENERS: PLAINTEXT://kafka:19092,PLAINTEXT_HOST://localhost:9092
+      KAFKA_LISTENER_SECURITY_PROTOCOL_MAP: CONTROLLER:PLAINTEXT,PLAINTEXT:PLAINTEXT,PLAINTEXT_HOST:PLAINTEXT
+      KAFKA_CONTROLLER_LISTENER_NAMES: CONTROLLER
+      KAFKA_CONTROLLER_QUORUM_VOTERS: 1@kafka:9093
+      KAFKA_INTER_BROKER_LISTENER_NAME: PLAINTEXT
+      KAFKA_OFFSETS_TOPIC_REPLICATION_FACTOR: 1
+      KAFKA_TRANSACTION_STATE_LOG_REPLICATION_FACTOR: 1
+      KAFKA_TRANSACTION_STATE_LOG_MIN_ISR: 1
+      KAFKA_AUTO_CREATE_TOPICS_ENABLE: "true"
+    ports:
+      - "127.0.0.1:9092:9092"      # depuis le Mac : localhost:9092
+    networks:
+      - open5gs
+
+  session-probe:
+    build: ./docker/events/session-probe
+    image: candronex-session-probe:local
+    container_name: candronex-session-probe
+    environment:
+      SMF_CONTAINER: ogs-smf
+      SMF_CONFIG: /config/smf.yaml
+      KAFKA_BOOTSTRAP: kafka:19092   # utilisé seulement si Kafka tourne (profil events)
+      KAFKA_TOPIC: pdu-session-events
+      WEBHOOK_URL: ""              # ex. une façade qui reçoit les événements en POST
+      HTTP_PORT: "8095"
+      REPLAY_SECONDS: "0"          # > 0 pour relire les N dernières secondes du journal au démarrage
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock:ro
+      - ./docker/open5gs/config/smf.yaml:/config/smf.yaml:ro
+    ports:
+      - "127.0.0.1:8095:8095"      # GET /events, /sessions, /health
+    depends_on:
+      smf:
+        condition: service_started
+      kafka:
+        condition: service_started
+        required: false            # démarré avant la sonde avec --profile events, ignoré sinon
+    networks:
+      - open5gs
+
+networks:
+  open5gs:
+    name: open5gs
+    ipam:
+      config:
+        - subnet: 10.33.33.0/24
+          ip_range: 10.33.33.128/25

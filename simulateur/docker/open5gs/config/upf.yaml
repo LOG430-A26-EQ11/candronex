@@ -1,0 +1,14 @@
+upf:
+  pfcp:
+    server:
+      - address: 10.33.33.22
+  gtpu:
+    server:
+      - address: 10.33.33.22
+  session:
+    - subnet: 10.45.0.0/16
+      gateway: 10.45.0.1
+      dnn: dronecmd
+    - subnet: 10.46.0.0/16
+      gateway: 10.46.0.1
+      dnn: droneimg

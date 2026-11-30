@@ -1,0 +1,10 @@
+db_uri: mongodb://mongodb/open5gs
+
+udr:
+  sbi:
+    server:
+      - address: 10.33.33.13
+        port: 7777
+    client:
+      nrf:
+        - uri: http://10.33.33.10:7777

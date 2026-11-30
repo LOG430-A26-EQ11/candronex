@@ -1,0 +1,15 @@
+udm:
+  hnet:
+    - id: 1
+      scheme: 1
+      key: /etc/open5gs/default/hnet/curve25519-1.key
+    - id: 2
+      scheme: 2
+      key: /etc/open5gs/default/hnet/secp256r1-2.key
+  sbi:
+    server:
+      - address: 10.33.33.12
+        port: 7777
+    client:
+      nrf:
+        - uri: http://10.33.33.10:7777

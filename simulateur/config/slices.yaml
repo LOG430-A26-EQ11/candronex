@@ -1,0 +1,10 @@
+# Configuration des slices.
+# catalog : chaque slice offerte, définie une seule fois. Elle doit aussi être
+#   déclarée dans docker/open5gs/config (AMF, NSSF, SMF, UPF).
+# assignments : les slices de chaque drone enregistré, choisies dans le catalogue.
+#   L'ordre du catalogue décide de la slice par défaut. Ajouter une slice : slices_add.
+catalog:
+  - { name: commande-controle, sst: 2, sd: "000001", dnn: dronecmd, five-qi: 80, arp-priority: 1, uplink: "10 Mbps", downlink: "10 Mbps" }
+  - { name: imagerie, sst: 1, sd: "000002", dnn: droneimg, five-qi: 9, arp-priority: 8, uplink: "50 Mbps", downlink: "200 Mbps" }
+assignments:
+  - { imsi: "208930000000101", slices: [commande-controle, imagerie] }

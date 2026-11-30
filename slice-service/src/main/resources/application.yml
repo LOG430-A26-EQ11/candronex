@@ -42,6 +42,14 @@ logging:
 candronex:
   drone-service:
     url: ${DRONE_SERVICE_URL:http://drone-service:8081}   # adresse dans le réseau Docker
+  reseau:
+    # Adaptateur du NetworkProvisioningPort : mock (mesures UC-17) ou open5gs (cœur fourni, démo et UC-18)
+    adaptateur: ${NETWORK_ADAPTER:mock}
+  # Cœur Open5GS fourni, joint par l'API REST du simulateur (utilisé seulement si adaptateur = open5gs)
+  open5gs:
+    url: ${SIMULATEUR_URL:http://candronex-server:8091}
+    delai-connexion-ms: ${OPEN5GS_DELAI_CONNEXION_MS:2000}   # dépassé : requête jamais partie (ÉCHEC)
+    delai-lecture-ms: ${OPEN5GS_DELAI_LECTURE_MS:5000}       # dépassé : peut-être appliquée (INDÉTERMINÉ)
   # Réseau 5G simulé (MockOpen5GSAdapter) : valeurs par défaut de l'énoncé
   mock:
     latence-min-ms: ${MOCK_LATENCE_MIN_MS:300}

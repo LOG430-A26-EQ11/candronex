@@ -162,6 +162,11 @@ services:
       SPRING_DATASOURCE_USERNAME: slice
       SPRING_DATASOURCE_PASSWORD: slice
       DRONE_SERVICE_URL: http://drone-service:8081   # dépendance REST vers drone-service (IMSI)
+      # Adaptateur réseau : mock (mesures UC-17) ou open5gs (cœur fourni)
+      NETWORK_ADAPTER: ${NETWORK_ADAPTER:-mock}
+      SIMULATEUR_URL: ${SIMULATEUR_URL:-http://candronex-server:8091}   # REST du simulateur Open5GS
+      OPEN5GS_DELAI_CONNEXION_MS: ${OPEN5GS_DELAI_CONNEXION_MS:-2000}
+      OPEN5GS_DELAI_LECTURE_MS: ${OPEN5GS_DELAI_LECTURE_MS:-5000}
       # Réseau 5G simulé (MockOpen5GSAdapter) : valeurs par défaut de l'énoncé, modifiables via .env
       MOCK_LATENCE_MIN_MS: ${MOCK_LATENCE_MIN_MS:-300}
       MOCK_LATENCE_MAX_MS: ${MOCK_LATENCE_MAX_MS:-1500}
