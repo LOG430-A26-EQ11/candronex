@@ -70,6 +70,30 @@ paths:
       summary: Commander des services pour ses drones (UC-04)
       tags:
       - Commandes
+  /api/commande-service/v1/commande/flotte:
+    post:
+      operationId: passer_1
+      parameters:
+      - in: header
+        name: Idempotency-Key
+        required: false
+        schema:
+          type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/OrdreFlotteRequest"
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CommandeResponse"
+          description: OK
+      tags:
+      - ordre-flotte-controller
   /api/commande-service/v1/commande/{commandeId}:
     get:
       description: |-
@@ -204,25 +228,25 @@ components:
         ambrDescendant:
           type: string
           description: Débit agrégé maximal descendant
-          example: 20 Mbps
+          example: 10 Mbps
         ambrMontant:
           type: string
           description: Débit agrégé maximal montant
-          example: 20 Mbps
+          example: 10 Mbps
         arp:
           type: integer
           format: int32
           description: Priorité d'allocation et de rétention
-          example: 2
+          example: 1
         dnn:
           type: string
           description: Data Network Name
-          example: c2
+          example: dronecmd
         fiveQi:
           type: integer
           format: int32
           description: Classe de qualité de service 5G
-          example: 7
+          example: 80
         sd:
           type: string
           description: Slice Differentiator
@@ -299,6 +323,21 @@ components:
         typeService:
           type: string
           example: C2
+    OrdreFlotteRequest:
+      type: object
+      properties:
+        flotteId:
+          type: string
+          format: uuid
+        typesService:
+          type: array
+          items:
+            type: string
+            minLength: 1
+          minItems: 1
+      required:
+      - flotteId
+      - typesService
     PasserCommandeRequest:
       type: object
       description: "Commande : au moins un élément, sans doublon (drone, service)"

@@ -1,3 +1,9 @@
+# Simulateur fourni (cœur Open5GS v2.7.6, gNB UERANSIM, serveur REST candronex-server:8091) :
+# inclus tel quel, sans modification, pour que « docker compose up » lance tout le système.
+# Il crée le réseau « open5gs » (nom fixe), que seul slice-service rejoint (voir plus bas).
+include:
+  - simulateur/docker-compose.yaml
+
 services:
   keycloak:
     networks: [public]
@@ -32,7 +38,8 @@ services:
       - "${GATEWAY_PORT:-8080}:8080"
     depends_on:
       keycloak: { condition: service_healthy }
-  # Swagger UI : affiche les 4 contrats de openapi/ (passerelle + 3 services), http://localhost:8090.
+  # Swagger UI : affiche les 4 contrats de openapi/ (passerelle + 3 services), http://localhost:8089.
+  # (8090 est pris par le serveur MCP du simulateur.)
   # Les services n'ont aucun port ouvert : leurs contrats sont les fichiers exportés par mvn test.
   # Depuis le contrat de la passerelle, « Authorize » obtient un jeton Keycloak (client credentials).
   swagger-ui:
@@ -47,7 +54,7 @@ services:
     volumes:
       - ./openapi:/usr/share/nginx/html/openapi:ro
     ports:
-      - "8090:8080"
+      - "8089:8080"
 
   drone-db:
     networks: [donnees-drone]
@@ -150,7 +157,8 @@ services:
       retries: 10
 
   slice-service:
-    networks: [public, donnees-slice]
+    # open5gs : seul service à joindre le cœur 5G, car il porte le seul adaptateur réseau (hexagonal).
+    networks: [public, donnees-slice, open5gs]
     build:
       context: .                          # racine : le Dockerfile a besoin du POM parent
       dockerfile: slice-service/Dockerfile
@@ -176,6 +184,7 @@ services:
 # Segmentation : seuls la passerelle (et Keycloak, pour obtenir un jeton) sont publiés sur l'hôte.
 # public : passerelle, Keycloak et les 3 services (appels entre services, vérification des jetons).
 # donnees-* : un réseau privé par service et sa base ; aucun autre conteneur ne peut joindre cette base.
+# open5gs : défini par le simulateur inclus ; cœur 5G + slice-service seulement.
 networks:
   public:
   donnees-drone:

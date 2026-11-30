@@ -25,7 +25,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 class Open5GSAdapterDelaiTest {
 
     private static final IdentiteReseau ABONNE = new IdentiteReseau("208930000000150");
-    private static final ConfigurationSlice C2 = new ConfigurationSlice(2, "000001", "c2", 7, 2, "20 Mbps", "20 Mbps");
+    private static final ConfigurationSlice C2 = new ConfigurationSlice(2, "000001", "dronecmd", 80, 1, "10 Mbps", "10 Mbps");
     private static final long DELAI_LECTURE_MS = 300;
     private static final long REPONSE_SLICE_MS = 3000;   // simulateur congestionné : bien plus long que le délai
 
@@ -36,7 +36,7 @@ class Open5GSAdapterDelaiTest {
     void demarrer() throws IOException {
         simulateur = HttpServer.create(new InetSocketAddress("127.0.0.1", 0), 0);
         simulateur.createContext("/sliceSpecification", ex -> repondre(ex, 200,
-                "[{\"name\": \"commande-controle\", \"sst\": 2, \"sd\": \"000001\", \"dnn\": \"dronecmd\"}]"));
+                "[{\"name\": \"commande-controle\", \"sst\": 2, \"sd\": \"000001\", \"dnn\": \"dronecmd\", \"fiveQi\": 80, \"arpPriority\": 1, \"uplink\": \"10 Mbps\", \"downlink\": \"10 Mbps\"}]"));
         simulateur.createContext("/drone", ex -> repondre(ex, 201, "{}"));
         simulateur.createContext("/slice", ex -> {
             try {

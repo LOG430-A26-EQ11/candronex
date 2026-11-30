@@ -31,11 +31,11 @@ class Open5GSAdapterTest {
 
     private static final String URL = "http://simulateur";
     private static final IdentiteReseau ABONNE = new IdentiteReseau("208930000000150");
-    // Notre catalogue (DNN c2) diffère de celui du simulateur (DNN dronecmd) : seul le S-NSSAI est commun
-    private static final ConfigurationSlice C2 = new ConfigurationSlice(2, "000001", "c2", 7, 2, "20 Mbps", "20 Mbps");
+    // Catalogue aligné sur le cœur (V2__aligner_catalogue_reseau.sql) : S-NSSAI, DNN et QoS identiques
+    private static final ConfigurationSlice C2 = new ConfigurationSlice(2, "000001", "dronecmd", 80, 1, "10 Mbps", "10 Mbps");
     private static final String CATALOGUE = """
-            [{"name": "commande-controle", "sst": 2, "sd": "000001", "dnn": "dronecmd"},
-             {"name": "imagerie", "sst": 1, "sd": "000002", "dnn": "droneimg"}]""";
+            [{"name": "commande-controle", "sst": 2, "sd": "000001", "dnn": "dronecmd", "fiveQi": 80, "arpPriority": 1, "uplink": "10 Mbps", "downlink": "10 Mbps"},
+             {"name": "imagerie", "sst": 1, "sd": "000002", "dnn": "droneimg", "fiveQi": 9, "arpPriority": 8, "uplink": "50 Mbps", "downlink": "200 Mbps"}]""";
 
     private MockRestServiceServer simulateur;
     private Open5GSAdapter reseau;
@@ -86,6 +86,27 @@ class Open5GSAdapterTest {
         assertThat(resultat.issue()).isEqualTo(Issue.ECHEC);
         assertThat(resultat.cause()).contains("3-0000FF");
         simulateur.verify();   // aucun POST /drone ni /slice
+    }
+
+    @Test
+    void qosDifferenteDuReseauEstUnEchecExpliciteSansEcriture() {
+        // Ancien catalogue (avant V2) : même S-NSSAI, mais le cœur appliquerait dronecmd/5QI 80, pas c2/5QI 7
+        catalogue();
+        ConfigurationSlice ancienC2 = new ConfigurationSlice(2, "000001", "c2", 7, 2, "20 Mbps", "20 Mbps");
+
+        var resultat = reseau.appliquer(ABONNE, ancienC2);
+
+        assertThat(resultat.issue()).isEqualTo(Issue.ECHEC);
+        assertThat(resultat.cause()).contains("dnn c2 ≠ dronecmd", "5QI 7 ≠ 80", "ARP 2 ≠ 1", "AMBR montant");
+        simulateur.verify();   // aucun POST /drone ni /slice : rien n'est écrit dans Open5GS
+    }
+
+    @Test
+    void debitsComparesSansTenirCompteDesEspacesNiDeLaCasse() {
+        var reseauSpec = new Open5GSAdapter.SpecificationDto("commande-controle", 2, "000001", "dronecmd", 80, 1, "10 Mbps", "10 Mbps");
+        var demandee = new ConfigurationSlice(2, "000001", "dronecmd", 80, 1, "10mbps", "10 MBPS");
+
+        assertThat(Open5GSAdapter.ecarts(demandee, reseauSpec)).isEmpty();
     }
 
     /** Catalogue lu et drone enregistré : on arrive à POST /slice, seul appel qui écrit dans Open5GS. */

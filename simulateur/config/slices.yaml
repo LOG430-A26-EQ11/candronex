@@ -8,3 +8,6 @@ catalog:
   - { name: imagerie, sst: 1, sd: "000002", dnn: droneimg, five-qi: 9, arp-priority: 8, uplink: "50 Mbps", downlink: "200 Mbps" }
 assignments:
   - { imsi: "208930000000101", slices: [commande-controle, imagerie] }
+  - { imsi: "208930000000201", slices: [imagerie] }
+  - { imsi: "208930000000202", slices: [commande-controle, imagerie] }
+  - { imsi: "208930000000203", slices: [commande-controle, imagerie] }

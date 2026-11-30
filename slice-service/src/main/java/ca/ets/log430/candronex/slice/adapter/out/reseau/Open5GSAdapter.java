@@ -21,9 +21,12 @@ import java.net.ConnectException;
 import java.net.http.HttpClient;
 import java.net.http.HttpConnectTimeoutException;
 import java.time.Duration;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.locks.ReentrantLock;
 
 /**
  * Adaptateur de sortie RÉEL du NetworkProvisioningPort (Phase 3) : applique la configuration au cœur
@@ -32,7 +35,8 @@ import java.util.Optional;
  * le démarrage d'un drone (UC-18) serait refusé.
  *
  * Le simulateur ne connaît que les spécifications de son catalogue ; la slice y est retrouvée par
- * son S-NSSAI (sst + sd), seul identifiant commun aux deux catalogues.
+ * son S-NSSAI (sst + sd), puis DNN et QoS sont comparés : le cœur applique les siens, pas ceux de l'appel,
+ * donc tout écart est un ÉCHEC explicite plutôt qu'un succès trompeur.
  */
 @Component
 @ConditionalOnProperty(name = "candronex.reseau.adaptateur", havingValue = "open5gs")
@@ -41,6 +45,17 @@ public class Open5GSAdapter implements NetworkProvisioningPort {
 
     private final RestClient client;
     private volatile List<SpecificationDto> catalogue;   // lu une fois : le catalogue du simulateur change rarement
+
+    /**
+     * Un verrou par IMSI : les appels d'un même drone (ex. C2 et Imagerie) passent l'un après l'autre,
+     * ceux de drones différents restent parallèles. Le simulateur n'est pas sûr en concurrence pour un même
+     * drone : deux POST /drone simultanés donnent un 400 au perdant, et deux POST /slice simultanés
+     * réécrivent l'abonnement Open5GS chacun de son côté (une slice perdue). Vérifié sur le système réel.
+     * ReentrantLock plutôt que synchronized : avec les threads virtuels de Java 21, un bloc synchronized
+     * autour d'une E/S bloquante épinglerait le thread porteur.
+     * Une entrée par drone provisionné, jamais retirée : borné par la taille du parc, négligeable.
+     */
+    private final ConcurrentHashMap<String, ReentrantLock> verrous = new ConcurrentHashMap<>();
 
     /**
      * Chaque appel est borné : sans délai, un Open5GS congestionné bloquerait le thread pour toujours,
@@ -79,14 +94,31 @@ public class Open5GSAdapter implements NetworkProvisioningPort {
      */
     @Override
     public ResultatProvisionnement appliquer(IdentiteReseau abonne, ConfigurationSlice configuration) {
+        ReentrantLock verrou = verrous.computeIfAbsent(abonne.imsi(), imsi -> new ReentrantLock());
+        verrou.lock();
+        try {
+            return appliquerSeul(abonne, configuration);
+        } finally {
+            verrou.unlock();
+        }
+    }
+
+    private ResultatProvisionnement appliquerSeul(IdentiteReseau abonne, ConfigurationSlice configuration) {
         log.info("[adapter.out] NetworkProvisioningPort.appliquer imsi={} snssai={}", abonne, configuration.snssai());
         String specification;
         try {
-            Optional<String> trouvee = specificationPour(configuration);
+            Optional<SpecificationDto> trouvee = specificationPour(configuration);
             if (trouvee.isEmpty()) {
                 return ResultatProvisionnement.echec("S-NSSAI " + configuration.snssai() + " absent du catalogue Open5GS");
             }
-            specification = trouvee.get();
+            List<String> ecarts = ecarts(configuration, trouvee.get());
+            if (!ecarts.isEmpty()) {
+                // Le cœur appliquerait SA QoS, pas la nôtre : refuser plutôt que d'annoncer un faux succès
+                log.warn("[adapter.out] Open5GS : configuration incompatible snssai={} : {}", configuration.snssai(), ecarts);
+                return ResultatProvisionnement.echec("Configuration incompatible avec le réseau pour "
+                        + configuration.snssai() + " : " + String.join(", ", ecarts));
+            }
+            specification = trouvee.get().name();
             enregistrerDrone(abonne);
         } catch (RestClientException e) {
             log.warn("[adapter.out] Open5GS : préparation impossible snssai={} : {}", configuration.snssai(), e.getMessage());
@@ -132,11 +164,40 @@ public class Open5GSAdapter implements NetworkProvisioningPort {
         }
     }
 
-    private Optional<String> specificationPour(ConfigurationSlice configuration) {
+    private Optional<SpecificationDto> specificationPour(ConfigurationSlice configuration) {
         return catalogue().stream()
                 .filter(s -> s.sst() == configuration.sst() && s.sd().equalsIgnoreCase(configuration.sd()))
-                .map(SpecificationDto::name)
                 .findFirst();
+    }
+
+    /**
+     * Le S-NSSAI retrouve la slice ; le reste (DNN, QoS) est fixé par la configuration du cœur et ne peut
+     * pas être imposé par l'appel. On vérifie donc que ce qui sera appliqué est bien ce qui est demandé.
+     */
+    static List<String> ecarts(ConfigurationSlice demandee, SpecificationDto reseau) {
+        List<String> ecarts = new ArrayList<>();
+        if (!demandee.dnn().equals(reseau.dnn())) {
+            ecarts.add("dnn " + demandee.dnn() + " ≠ " + reseau.dnn());
+        }
+        if (demandee.fiveQi() != reseau.fiveQi()) {
+            ecarts.add("5QI " + demandee.fiveQi() + " ≠ " + reseau.fiveQi());
+        }
+        if (demandee.arp() != reseau.arpPriority()) {
+            ecarts.add("ARP " + demandee.arp() + " ≠ " + reseau.arpPriority());
+        }
+        if (!memeDebit(demandee.ambrMontant(), reseau.uplink())) {
+            ecarts.add("AMBR montant " + demandee.ambrMontant() + " ≠ " + reseau.uplink());
+        }
+        if (!memeDebit(demandee.ambrDescendant(), reseau.downlink())) {
+            ecarts.add("AMBR descendant " + demandee.ambrDescendant() + " ≠ " + reseau.downlink());
+        }
+        return ecarts;
+    }
+
+    /** « 10 Mbps » = « 10mbps » : espaces et casse ignorés. */
+    private static boolean memeDebit(String a, String b) {
+        return a != null && b != null
+                && a.replaceAll("\\s+", "").equalsIgnoreCase(b.replaceAll("\\s+", ""));
     }
 
     private List<SpecificationDto> catalogue() {
@@ -149,6 +210,7 @@ public class Open5GSAdapter implements NetworkProvisioningPort {
         return catalogue;
     }
 
-    /** DTO dédié : seuls les champs utiles pour retrouver la spécification. */
-    record SpecificationDto(String name, int sst, String sd, String dnn) {}
+    /** DTO dédié : les champs utiles pour retrouver la spécification et vérifier DNN et QoS. */
+    record SpecificationDto(String name, int sst, String sd, String dnn,
+                            int fiveQi, int arpPriority, String uplink, String downlink) {}
 }
