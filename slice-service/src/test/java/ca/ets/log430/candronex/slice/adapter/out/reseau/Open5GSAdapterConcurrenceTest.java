@@ -27,7 +27,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 /**
  * Le simulateur n'est pas sûr en concurrence pour un même drone (constaté sur le système réel : deux POST /drone
- * simultanés donnent un 400 au perdant). L'adaptateur doit donc sérialiser les appels d'un même IMSI,
+ * simultanés donnent un 400 au perdant). Le garde-fou ReseauBorne doit donc sérialiser les appels d'un même IMSI,
  * sans pour autant sérialiser les drones différents. Le faux simulateur est multithread et lent (200 ms),
  * et il mesure le nombre de requêtes simultanées, par IMSI et au total.
  */
@@ -47,7 +47,7 @@ class Open5GSAdapterConcurrenceTest {
     private final AtomicInteger maxTotal = new AtomicInteger();
 
     private HttpServer simulateur;
-    private Open5GSAdapter reseau;
+    private ReseauBorne reseau;
 
     @BeforeEach
     void demarrer() throws IOException {
@@ -58,7 +58,8 @@ class Open5GSAdapterConcurrenceTest {
         simulateur.createContext("/slice", this::lent);
         simulateur.start();
         String url = "http://127.0.0.1:" + simulateur.getAddress().getPort();
-        reseau = new Open5GSAdapter(RestClient.builder(), url, 1000, 5000);
+        // Comme en production : l'adaptateur enveloppé par le garde-fou (verrou par IMSI + limite globale)
+        reseau = new ReseauBorne(new Open5GSAdapter(RestClient.builder(), url, 1000, 5000), 16);
     }
 
     @AfterEach

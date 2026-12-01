@@ -25,11 +25,51 @@
       "expose_headers": [
         "X-Correlation-Id"
       ]
+    },
+    "telemetry/opentelemetry": {
+      "service_name": "api-gateway",
+      "metric_reporting_period": 5,
+      "trace_sample_rate": 1,
+      "exporters": {
+        "otlp": [
+          {
+            "name": "jaeger",
+            "host": "jaeger",
+            "port": 4317,
+            "use_http": false
+          }
+        ],
+        "prometheus": [
+          {
+            "name": "prometheus",
+            "port": 9091,
+            "process_metrics": true,
+            "go_metrics": true
+          }
+        ]
+      },
+      "layers": {
+        "global": {
+          "report_headers": false
+        },
+        "proxy": {
+          "report_headers": false
+        },
+        "backend": {
+          "metrics": {
+            "detailed_connection": false
+          },
+          "traces": {
+            "detailed_connection": false,
+            "report_headers": false
+          }
+        }
+      }
     }
   },
   "endpoints": [
     {
-      "@comment": 	"UC-16 - Créer une flotte",
+      "@comment": "UC-16 - Créer une flotte",
       "endpoint": "/api/drone-service/v1/flotte",
       "method": "POST",
       "input_headers": [
@@ -37,7 +77,8 @@
         "X-Client-Id",
         "Content-Type",
         "Idempotency-Key",
-        "X-Correlation-Id"
+        "X-Correlation-Id",
+        "traceparent"
       ],
       "output_encoding": "no-op",
       "backend": [
@@ -45,7 +86,7 @@
           "host": [
             "http://fleet-management-service:8084"
           ],
-          "url_pattern": 	"/api/drone-service/v1/flotte",
+          "url_pattern": "/api/drone-service/v1/flotte",
           "encoding": "no-op"
         }
       ],
@@ -67,7 +108,8 @@
           ]
         }
       }
-    },{
+    },
+    {
       "@comment": "UC-02 - Enregistrer un drone (tout client B2B authentifie)",
       "endpoint": "/api/drone-service/v1/drone",
       "method": "POST",
@@ -76,7 +118,8 @@
         "X-Client-Id",
         "Content-Type",
         "Idempotency-Key",
-        "X-Correlation-Id"
+        "X-Correlation-Id",
+        "traceparent"
       ],
       "output_encoding": "no-op",
       "backend": [
@@ -114,7 +157,8 @@
       "input_headers": [
         "Authorization",
         "X-Client-Id",
-        "X-Correlation-Id"
+        "X-Correlation-Id",
+        "traceparent"
       ],
       "output_encoding": "no-op",
       "backend": [
@@ -146,13 +190,14 @@
       }
     },
     {
-      "@comment": 	"UC-16 - Ajouter un drone à une flotte",
+      "@comment": "UC-16 - Ajouter un drone à une flotte",
       "endpoint": "/api/drone-service/v1/flotte/{flotteId}/drones/{droneId}",
       "method": "PUT",
       "input_headers": [
         "Authorization",
         "X-Client-Id",
-        "X-Correlation-Id"
+        "X-Correlation-Id",
+        "traceparent"
       ],
       "output_encoding": "no-op",
       "backend": [
@@ -160,7 +205,7 @@
           "host": [
             "http://fleet-management-service:8084"
           ],
-          "url_pattern": 	"/api/drone-service/v1/flotte/{flotteId}/drones/{droneId}",
+          "url_pattern": "/api/drone-service/v1/flotte/{flotteId}/drones/{droneId}",
           "encoding": "no-op"
         }
       ],
@@ -185,12 +230,13 @@
     },
     {
       "@comment": "UC-16 - Consulter une flotte",
-      "endpoint": 	"/api/drone-service/v1/flotte/{flotteId}",
+      "endpoint": "/api/drone-service/v1/flotte/{flotteId}",
       "method": "GET",
       "input_headers": [
         "Authorization",
         "X-Client-Id",
-        "X-Correlation-Id"
+        "X-Correlation-Id",
+        "traceparent"
       ],
       "output_encoding": "no-op",
       "backend": [
@@ -220,16 +266,21 @@
           ]
         }
       }
-    },    
+    },
     {
-      "@comment": 	"UC-19 - Consulter le suivi d’un ordre de flotte",
-      "endpoint": 		"/api/drone-service/v1/flotte/{flotteId}/ordres/{ordreId}/suivi",
+      "@comment": "UC-19 - Consulter le suivi d’un ordre de flotte",
+      "endpoint": "/api/drone-service/v1/flotte/{flotteId}/ordres/{ordreId}/suivi",
       "method": "GET",
-      "input_query_strings": ["page", "taille", "pret"],
+      "input_query_strings": [
+        "page",
+        "taille",
+        "pret"
+      ],
       "input_headers": [
         "Authorization",
         "X-Client-Id",
-        "X-Correlation-Id"
+        "X-Correlation-Id",
+        "traceparent"
       ],
       "output_encoding": "no-op",
       "backend": [
@@ -237,7 +288,7 @@
           "host": [
             "http://fleet-management-service:8084"
           ],
-          "url_pattern": 	"/api/drone-service/v1/flotte/{flotteId}/ordres/{ordreId}/suivi",
+          "url_pattern": "/api/drone-service/v1/flotte/{flotteId}/ordres/{ordreId}/suivi",
           "encoding": "no-op"
         }
       ],
@@ -269,7 +320,8 @@
         "X-Client-Id",
         "Content-Type",
         "Idempotency-Key",
-        "X-Correlation-Id"
+        "X-Correlation-Id",
+        "traceparent"
       ],
       "output_encoding": "no-op",
       "backend": [
@@ -299,16 +351,18 @@
           ]
         }
       }
-    },    {
-      "@comment": 	"UC-17 - Soumettre un ordre de flotte",
-      "endpoint": 	"/api/commande-service/v1/commande/flotte",
+    },
+    {
+      "@comment": "UC-17 - Soumettre un ordre de flotte",
+      "endpoint": "/api/commande-service/v1/commande/flotte",
       "method": "POST",
       "input_headers": [
         "Authorization",
         "X-Client-Id",
         "Content-Type",
         "Idempotency-Key",
-        "X-Correlation-Id"
+        "X-Correlation-Id",
+        "traceparent"
       ],
       "output_encoding": "no-op",
       "backend": [
@@ -316,7 +370,7 @@
           "host": [
             "http://commande-service:8082"
           ],
-          "url_pattern": 	"/api/commande-service/v1/commande/flotte",
+          "url_pattern": "/api/commande-service/v1/commande/flotte",
           "encoding": "no-op"
         }
       ],
@@ -346,7 +400,8 @@
       "input_headers": [
         "Authorization",
         "X-Client-Id",
-        "X-Correlation-Id"
+        "X-Correlation-Id",
+        "traceparent"
       ],
       "output_encoding": "no-op",
       "backend": [
@@ -384,7 +439,8 @@
       "input_headers": [
         "Authorization",
         "X-Client-Id",
-        "X-Correlation-Id"
+        "X-Correlation-Id",
+        "traceparent"
       ],
       "output_encoding": "no-op",
       "backend": [
@@ -417,4 +473,3 @@
     }
   ]
 }
-

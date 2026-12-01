@@ -15,6 +15,9 @@ RUN mvn -q -f slice-service/pom.xml package -DskipTests
 # Étape 2 : exécution (image légère, JRE seulement, sans Maven ni code source)
 FROM eclipse-temurin:21-jre
 WORKDIR /app
+# Agent OpenTelemetry (traces + métriques HTTP/JVM), sans changer le code du service.
+# Inactif par défaut : activé par JAVA_TOOL_OPTIONS dans docker-compose.yml.
+ADD https://github.com/open-telemetry/opentelemetry-java-instrumentation/releases/download/v2.10.0/opentelemetry-javaagent.jar /otel/opentelemetry-javaagent.jar
 COPY --from=build /app/slice-service/target/slice-service-*.jar app.jar
 EXPOSE 8083
 ENTRYPOINT ["java", "-jar", "app.jar"]

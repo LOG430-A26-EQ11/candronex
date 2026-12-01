@@ -33,7 +33,15 @@ management:
   endpoints:
     web:
       exposure:
-        include: health
+        include: health,prometheus   # prometheus : joignable seulement du réseau interne (non routé par la passerelle)
+  metrics:
+    tags:
+      application: slice-service
+    distribution:
+      # Histogrammes : percentiles P50/P95/P99 calculés par Prometheus (histogram_quantile)
+      percentiles-histogram:
+        candronex.reseau: true
+        http.server.requests: true
 
 logging:
   pattern:
@@ -45,6 +53,9 @@ candronex:
   reseau:
     # Adaptateur du NetworkProvisioningPort : mock (mesures UC-17) ou open5gs (cœur fourni, démo et UC-18)
     adaptateur: ${NETWORK_ADAPTER:mock}
+    # Garde-fou ReseauBorne : appels simultanés max vers le réseau (mock ou Open5GS, même valeur pour A et B).
+    # Valeur de départ ; la valeur retenue est choisie par mesure (4/8/16/32) et justifiée dans la doc.
+    concurrence-max: ${RESEAU_CONCURRENCE_MAX:16}
   # Cœur Open5GS fourni, joint par l'API REST du simulateur (utilisé seulement si adaptateur = open5gs)
   open5gs:
     url: ${SIMULATEUR_URL:http://candronex-server:8091}

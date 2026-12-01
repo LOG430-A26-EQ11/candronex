@@ -25,8 +25,6 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
-import java.util.concurrent.ConcurrentHashMap;
-import java.util.concurrent.locks.ReentrantLock;
 
 /**
  * Adaptateur de sortie RÉEL du NetworkProvisioningPort (Phase 3) : applique la configuration au cœur
@@ -38,24 +36,15 @@ import java.util.concurrent.locks.ReentrantLock;
  * son S-NSSAI (sst + sd), puis DNN et QoS sont comparés : le cœur applique les siens, pas ceux de l'appel,
  * donc tout écart est un ÉCHEC explicite plutôt qu'un succès trompeur.
  */
-@Component
+@Component(ReseauConfig.ADAPTATEUR)
 @ConditionalOnProperty(name = "candronex.reseau.adaptateur", havingValue = "open5gs")
 public class Open5GSAdapter implements NetworkProvisioningPort {
     private static final Logger log = LoggerFactory.getLogger(Open5GSAdapter.class);
 
     private final RestClient client;
     private volatile List<SpecificationDto> catalogue;   // lu une fois : le catalogue du simulateur change rarement
-
-    /**
-     * Un verrou par IMSI : les appels d'un même drone (ex. C2 et Imagerie) passent l'un après l'autre,
-     * ceux de drones différents restent parallèles. Le simulateur n'est pas sûr en concurrence pour un même
-     * drone : deux POST /drone simultanés donnent un 400 au perdant, et deux POST /slice simultanés
-     * réécrivent l'abonnement Open5GS chacun de son côté (une slice perdue). Vérifié sur le système réel.
-     * ReentrantLock plutôt que synchronized : avec les threads virtuels de Java 21, un bloc synchronized
-     * autour d'une E/S bloquante épinglerait le thread porteur.
-     * Une entrée par drone provisionné, jamais retirée : borné par la taille du parc, négligeable.
-     */
-    private final ConcurrentHashMap<String, ReentrantLock> verrous = new ConcurrentHashMap<>();
+    // Sérialisation par drone et limite de concurrence : assurées par le décorateur ReseauBorne, qui enveloppe
+    // cet adaptateur (le simulateur n'est pas sûr en concurrence pour un même drone).
 
     /**
      * Chaque appel est borné : sans délai, un Open5GS congestionné bloquerait le thread pour toujours,
@@ -94,16 +83,6 @@ public class Open5GSAdapter implements NetworkProvisioningPort {
      */
     @Override
     public ResultatProvisionnement appliquer(IdentiteReseau abonne, ConfigurationSlice configuration) {
-        ReentrantLock verrou = verrous.computeIfAbsent(abonne.imsi(), imsi -> new ReentrantLock());
-        verrou.lock();
-        try {
-            return appliquerSeul(abonne, configuration);
-        } finally {
-            verrou.unlock();
-        }
-    }
-
-    private ResultatProvisionnement appliquerSeul(IdentiteReseau abonne, ConfigurationSlice configuration) {
         log.info("[adapter.out] NetworkProvisioningPort.appliquer imsi={} snssai={}", abonne, configuration.snssai());
         String specification;
         try {

@@ -1,0 +1,10 @@
+# Les dashboards sont des fichiers JSON versionnés dans grafana/dashboards : en déposer un suffit.
+apiVersion: 1
+providers:
+  - name: candronex
+    folder: CanDroneX
+    type: file
+    disableDeletion: true
+    allowUiUpdates: false
+    options:
+      path: /var/lib/grafana/dashboards

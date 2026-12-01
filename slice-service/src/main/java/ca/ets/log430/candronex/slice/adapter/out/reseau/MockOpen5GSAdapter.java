@@ -23,7 +23,7 @@ import java.util.random.RandomGenerator;
  * Sélectionné par NETWORK_ADAPTER=mock (valeur par défaut) : c'est l'adaptateur des mesures UC-17,
  * le vrai réseau (open5gs) sert à la démo et à UC-18. Un seul adaptateur est actif à la fois.
  */
-@Component
+@Component(ReseauConfig.ADAPTATEUR)
 @ConditionalOnProperty(name = "candronex.reseau.adaptateur", havingValue = "mock", matchIfMissing = true)
 public class MockOpen5GSAdapter implements NetworkProvisioningPort {
     private static final Logger log = LoggerFactory.getLogger(MockOpen5GSAdapter.class);
