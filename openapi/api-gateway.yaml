@@ -47,14 +47,19 @@ paths:
               required: [nom]
               properties:
                 nom: { type: string, minLength: 1, maxLength: 100 }
+                droneIds:
+                  type: array
+                  uniqueItems: true
+                  items: { type: string, pattern: "^[A-Za-z0-9-]{1,64}$" }
       responses:
         "201":
-          description: Flotte créée avec une liste de drones vide
+          description: Flotte créée avec la composition demandée ou une liste vide si droneIds est omis
           content:
             application/json:
               schema: { $ref: "#/components/schemas/Flotte" }
         "400": { $ref: "drone-service.yaml#/components/responses/RequeteInvalide" }
         "401": { $ref: "#/components/responses/RefusPasserelle" }
+        "404": { $ref: "#/components/responses/RessourceFlotteIntrouvable" }
 
   /api/drone-service/v1/flotte/{flotteId}:
     parameters:
@@ -91,6 +96,18 @@ paths:
         "401": { $ref: "#/components/responses/RefusPasserelle" }
         "404": { $ref: "#/components/responses/RessourceFlotteIntrouvable" }
         "503": { $ref: "commande-service.yaml#/components/responses/DependanceIndisponible" }
+
+    delete:
+      tags: [Flottes]
+      operationId: retirerDroneFlotte
+      summary: Retirer un drone de la composition d’une flotte (UC-16)
+      description: Le retrait préserve le drone enregistré et les éléments des ordres déjà acceptés.
+      responses:
+        "204":
+          description: Drone retiré ou déjà absent de la flotte
+        "400": { $ref: "drone-service.yaml#/components/responses/RequeteInvalide" }
+        "401": { $ref: "#/components/responses/RefusPasserelle" }
+        "404": { $ref: "#/components/responses/RessourceFlotteIntrouvable" }
 
   /api/drone-service/v1/flotte/{flotteId}/ordres/{ordreId}/suivi:
     parameters:
@@ -368,10 +385,15 @@ components:
   schemas:
     Flotte:
       type: object
-      required: [id, nom, drones]
+      required: [id, nom, drones, versionComposition]
       properties:
         id: { type: string, format: uuid }
         nom: { type: string }
+        versionComposition:
+          type: integer
+          format: int64
+          minimum: 1
+          description: Version initiale 1, incrémentée à chaque changement de composition.
         drones:
           type: array
           items: { type: string }

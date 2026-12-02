@@ -184,6 +184,44 @@
       }
     },
     {
+      "@comment": "UC-16 - Retrait de drone",
+      "endpoint": "/api/drone-service/v1/flotte/{flotteId}/drones/{droneId}",
+      "method": "DELETE",
+      "input_headers": [
+        "Authorization",
+        "X-Client-Id",
+        "X-Correlation-Id"
+      ],
+      "output_encoding": "no-op",
+      "backend": [
+        {
+          "host": [
+            "http://fleet-management-service:8084"
+          ],
+          "url_pattern": 	"/api/drone-service/v1/flotte/{flotteId}/drones/{droneId}",
+          "encoding": "no-op"
+        }
+      ],
+      "extra_config": {
+        "auth/validator": {
+          "alg": "RS256",
+          "jwk_url": "http://keycloak:8080/realms/candronex/protocol/openid-connect/certs",
+          "disable_jwk_security": true,
+          "issuer": "http://localhost:8081/realms/candronex",
+          "audience": [
+            "candronex-api"
+          ],
+          "cache": true,
+          "propagate_claims": [
+            [
+              "azp",
+              "X-Client-Id"
+            ]
+          ]
+        }
+      }
+    },
+    {
       "@comment": "UC-16 - Consulter une flotte",
       "endpoint": 	"/api/drone-service/v1/flotte/{flotteId}",
       "method": "GET",

@@ -26,8 +26,7 @@ public class FlotteController {
             @AuthenticationPrincipal Jwt jeton,
             @RequestBody CreerFlotteRequest requete) {
         ClientId clientId = new ClientId(jeton.getClaimAsString("azp"));
-        Flotte flotte = flotteService.creer(clientId, requete.nom());
-        return new FlotteResponse(flotte.id(), flotte.nom(), List.of());
+        return FlotteResponse.depuis(flotteService.creer(clientId, requete.nom(), requete.droneIds()));
     }
 
     @GetMapping("/{flotteId}")
@@ -35,8 +34,7 @@ public class FlotteController {
             @AuthenticationPrincipal Jwt jeton,
             @PathVariable("flotteId") UUID flotteId) {
         ClientId clientId = new ClientId(jeton.getClaimAsString("azp"));
-        Flotte flotte = flotteService.consulter(clientId, flotteId);
-        return new FlotteResponse(flotte.id(), flotte.nom(), flotteService.listerDrones(flotte));
+        return FlotteResponse.depuis(flotteService.consulter(clientId, flotteId));
     }
     @PutMapping("/{flotteId}/drones/{droneId}")
     @ResponseStatus(HttpStatus.NO_CONTENT)
@@ -48,7 +46,22 @@ public class FlotteController {
         flotteService.ajouterDrone(clientId, flotteId, droneId);
     }
 
-    public record CreerFlotteRequest(String nom) {}
+    @DeleteMapping("/{flotteId}/drones/{droneId}")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    public void retirerDrone(
+            @AuthenticationPrincipal Jwt jeton,
+            @PathVariable("flotteId") UUID flotteId,
+            @PathVariable("droneId") String droneId) {
+        ClientId clientId = new ClientId(jeton.getClaimAsString("azp"));
+        flotteService.retirerDrone(clientId, flotteId, droneId);
+    }
 
-    public record FlotteResponse(UUID id, String nom, List<String> drones) {}
+    public record CreerFlotteRequest(String nom, List<String> droneIds) {}
+
+    public record FlotteResponse(UUID id, String nom, List<String> drones, long versionComposition) {
+        static FlotteResponse depuis(FlotteService.Composition composition) {
+            Flotte flotte = composition.flotte();
+            return new FlotteResponse(flotte.id(), flotte.nom(), composition.drones(), flotte.versionComposition());
+        }
+    }
 }
