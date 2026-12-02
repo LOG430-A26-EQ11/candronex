@@ -103,7 +103,10 @@ paths:
       tags: [Flottes]
       operationId: consulterSuiviFlotte
       summary: Consulter le suivi d’un ordre de flotte (UC-19)
-      description: Le filtre est appliqué avant la pagination. Les compteurs et la progression couvrent l’ordre entier.
+      description: |-
+        Le filtre est appliqué avant la pagination. Les compteurs et la progression couvrent l’ordre entier.
+        Pour un ordre REST sans projection locale, le suivi lit les états de configuration de l’ordre.
+        Dans ce cas, versionProjection vaut 0, misAJourLe indique l’heure de lecture et la connectivité est UNKNOWN.
       parameters:
         - name: page
           in: query
@@ -126,6 +129,11 @@ paths:
         "400": { $ref: "drone-service.yaml#/components/responses/RequeteInvalide" }
         "401": { $ref: "#/components/responses/RefusPasserelle" }
         "404": { $ref: "#/components/responses/RessourceFlotteIntrouvable" }
+        "503":
+          description: Le suivi REST de l’ordre est momentanément indisponible
+          content:
+            application/problem+json:
+              schema: { $ref: "drone-service.yaml#/components/schemas/ProblemDetails" }
 
   /api/commande-service/v1/commande/flotte:
     post:

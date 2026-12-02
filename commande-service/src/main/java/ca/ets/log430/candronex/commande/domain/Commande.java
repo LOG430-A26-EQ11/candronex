@@ -3,9 +3,11 @@ package ca.ets.log430.candronex.commande.domain;
 import ca.ets.log430.candronex.commun.domaine.ClientId;
 import ca.ets.log430.candronex.commun.domaine.DonneeInvalideException;
 
+import java.time.Instant;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
+import java.util.UUID;
 
 /**
  * Racine de l'agrégat Commande. Classe Java pure (ADR-0002).
@@ -17,16 +19,26 @@ public class Commande {
     private final ClientId clientId;
     private final CleIdempotence cleIdempotence;
     private final List<ElementCommande> elements;
+    private final UUID flotteId;
+    private final Instant acceptedAt;
 
-    private Commande(CommandeId id, ClientId clientId, CleIdempotence cle, List<ElementCommande> elements) {
+    private Commande(CommandeId id, ClientId clientId, CleIdempotence cle, List<ElementCommande> elements,
+                     UUID flotteId, Instant acceptedAt) {
         this.id = Objects.requireNonNull(id, "id");
         this.clientId = Objects.requireNonNull(clientId, "clientId");
         this.cleIdempotence = Objects.requireNonNull(cle, "cleIdempotence");
         this.elements = List.copyOf(elements);
+        this.flotteId = flotteId;
+        this.acceptedAt = acceptedAt;
     }
 
     /** UC-04 : règles de création d'une nouvelle commande. */
     public static Commande creer(ClientId clientId, CleIdempotence cle, List<ElementCommande> elements) {
+        return creer(clientId, cle, elements, null, null);
+    }
+
+    public static Commande creer(ClientId clientId, CleIdempotence cle, List<ElementCommande> elements,
+                                 UUID flotteId, Instant acceptedAt) {
         if (elements == null || elements.isEmpty()) {
             throw new DonneeInvalideException("COMMANDE_VIDE", "Une commande doit contenir au moins un élément");
         }
@@ -37,13 +49,18 @@ public class Commande {
                 }
             }
         }
-        return new Commande(CommandeId.nouveau(), clientId, cle, elements);
+        return new Commande(CommandeId.nouveau(), clientId, cle, elements, flotteId, acceptedAt);
     }
 
     /** Recrée une commande existante depuis la persistance. */
     public static Commande reconstituer(CommandeId id, ClientId clientId, CleIdempotence cle,
                                         List<ElementCommande> elements) {
-        return new Commande(id, clientId, cle, elements);
+        return reconstituer(id, clientId, cle, elements, null, null);
+    }
+
+    public static Commande reconstituer(CommandeId id, ClientId clientId, CleIdempotence cle,
+                                         List<ElementCommande> elements, UUID flotteId, Instant acceptedAt) {
+        return new Commande(id, clientId, cle, elements, flotteId, acceptedAt);
     }
 
     /** État global dérivé des éléments (§6.2) : jamais stocké, toujours recalculé. */
@@ -82,6 +99,8 @@ public class Commande {
         return clientId.equals(client);
     }
 
+    public UUID flotteId() { return flotteId; }
+    public Instant acceptedAt() { return acceptedAt; }
     public CommandeId id() { return id; }
     public ClientId clientId() { return clientId; }
     public CleIdempotence cleIdempotence() { return cleIdempotence; }

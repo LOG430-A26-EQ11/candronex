@@ -1,6 +1,7 @@
 package ca.ets.log430.candronex.commande.integration;
 
 import ca.ets.log430.candronex.commande.domain.ActivationPort;
+import ca.ets.log430.candronex.commande.domain.ConsultationFlottePort;
 import ca.ets.log430.candronex.commande.domain.DroneId;
 import ca.ets.log430.candronex.commande.domain.DroneVerifie;
 import ca.ets.log430.candronex.commande.domain.EtatElement;
@@ -23,6 +24,7 @@ import org.springframework.test.web.servlet.ResultActions;
 import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
 
 import java.time.Instant;
+import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
@@ -59,6 +61,8 @@ class CommandeIntegrationTest {
     @MockitoBean
     VerificationDronePort verificationDrone;
     @MockitoBean
+    ConsultationFlottePort consultationFlotte;
+    @MockitoBean
     ActivationPort activation;
 
     @BeforeEach
@@ -71,6 +75,35 @@ class CommandeIntegrationTest {
         when(activation.demanderActivation(any(), any(), any(), any()))
                 .thenReturn(Optional.of(EtatElement.EN_COURS));
         when(activation.etatsDesElements(any(), any())).thenReturn(Optional.of(Map.of()));
+    }
+
+    @Test
+    void unOrdreDeFlotteGardeSaCompositionEtSonClientAuRejeu() throws Exception {
+        UUID flotteId = UUID.randomUUID();
+        String cle = UUID.randomUUID().toString();
+        when(consultationFlotte.trouverDrones(flotteId))
+                .thenReturn(Optional.of(List.of("DRONE-600", "DRONE-601")));
+
+        var requete = post("/api/commande-service/v1/commande/flotte")
+                .header(HttpHeaders.AUTHORIZATION, "Bearer " + INSPECTRA)
+                .header("Idempotency-Key", cle)
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("""
+                        {"flotteId":"%s","typesService":["C2","IMAGERIE"]}
+                        """.formatted(flotteId));
+        String ordreId = champ(mvc.perform(requete).andExpect(status().isCreated())
+                .andExpect(jsonPath("$.elements.length()").value(4)), "$.commandeId");
+
+        when(consultationFlotte.trouverDrones(flotteId)).thenReturn(Optional.of(List.of("DRONE-600")));
+        mvc.perform(requete).andExpect(status().isOk())
+                .andExpect(jsonPath("$.commandeId").value(ordreId))
+                .andExpect(jsonPath("$.elements.length()").value(4));
+
+        String url = "/internal/flottes/" + flotteId + "/ordres/" + ordreId;
+        mvc.perform(get(url).header(HttpHeaders.AUTHORIZATION, "Bearer " + INSPECTRA))
+                .andExpect(status().isOk());
+        mvc.perform(get(url).header(HttpHeaders.AUTHORIZATION, "Bearer " + AEROTECH))
+                .andExpect(status().isNotFound());
     }
 
     @Test

@@ -4,6 +4,7 @@ import ca.ets.log430.candronex.commun.domaine.ClientId;
 import ca.ets.log430.candronex.commun.domaine.DonneeInvalideException;
 import ca.ets.log430.candronex.commun.domaine.RessourceIntrouvableException;
 import ca.ets.log430.candronex.flotte.adapter.out.persistence.SuiviFlotteJdbcRepository;
+import ca.ets.log430.candronex.flotte.adapter.out.commande.SuiviOrdreRestAdapter;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.security.oauth2.jwt.Jwt;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -17,7 +18,10 @@ import java.util.UUID;
 public class SuiviFlotteController {
     private final SuiviFlotteJdbcRepository repository;
 
-    public SuiviFlotteController(SuiviFlotteJdbcRepository repository) {
+    private final SuiviOrdreRestAdapter suiviRest;
+
+    public SuiviFlotteController(SuiviFlotteJdbcRepository repository, SuiviOrdreRestAdapter suiviRest) {
+        this.suiviRest = suiviRest;
         this.repository = repository;
     }
 
@@ -37,6 +41,9 @@ public class SuiviFlotteController {
         ClientId clientId = new ClientId(jeton.getClaimAsString("azp"));
         var lignes = repository.lire(clientId, flotteId, ordreId);
 
+        if (lignes.isEmpty()) {
+            lignes = suiviRest.lire(flotteId, ordreId, jeton.getTokenValue());
+        }
         if (lignes.isEmpty()) {
             throw new SuiviIntrouvableException();
         }

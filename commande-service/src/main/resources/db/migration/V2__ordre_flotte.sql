@@ -1,0 +1,2 @@
+ALTER TABLE commande ADD COLUMN flotte_id UUID;
+ALTER TABLE commande ADD COLUMN accepted_at TIMESTAMP WITH TIME ZONE;
