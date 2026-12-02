@@ -90,7 +90,7 @@ class Open5GSAdapterTest {
 
     @Test
     void qosDifferenteDuReseauEstUnEchecExpliciteSansEcriture() {
-        // Ancien catalogue (avant V2) : même S-NSSAI, mais le cœur appliquerait dronecmd/5QI 80, pas c2/5QI 7
+        // Ancien catalogue (avant V3) : même S-NSSAI, mais le cœur appliquerait dronecmd/5QI 80, pas c2/5QI 7
         catalogue();
         ConfigurationSlice ancienC2 = new ConfigurationSlice(2, "000001", "c2", 7, 2, "20 Mbps", "20 Mbps");
 

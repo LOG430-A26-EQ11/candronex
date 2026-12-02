@@ -13,6 +13,7 @@ import org.springframework.core.ParameterizedTypeReference;
 import org.springframework.http.client.JdkClientHttpRequestFactory;
 import org.springframework.stereotype.Component;
 import org.springframework.web.client.HttpClientErrorException;
+import org.springframework.web.client.HttpServerErrorException;
 import org.springframework.web.client.RestClient;
 import org.springframework.web.client.ResourceAccessException;
 import org.springframework.web.client.RestClientException;
@@ -25,6 +26,7 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.concurrent.locks.ReentrantLock;
 
 /**
  * Adaptateur de sortie RÉEL du NetworkProvisioningPort (Phase 3) : applique la configuration au cœur
@@ -45,6 +47,14 @@ public class Open5GSAdapter implements NetworkProvisioningPort {
     private volatile List<SpecificationDto> catalogue;   // lu une fois : le catalogue du simulateur change rarement
     // Sérialisation par drone et limite de concurrence : assurées par le décorateur ReseauBorne, qui enveloppe
     // cet adaptateur (le simulateur n'est pas sûr en concurrence pour un même drone).
+
+    /**
+     * Le simulateur ouvre sa session Open5GS au premier POST /slice, et plusieurs ouvertures simultanées se gênent
+     * (500). Tant que la session n'est pas réputée ouverte, les POST /slice passent donc un par un ; ensuite
+     * ils repassent en parallèle. Une erreur 5xx ou un simulateur injoignable (redémarrage probable) la referme.
+     */
+    private volatile boolean sessionOuverte;
+    private final ReentrantLock ouvertureSession = new ReentrantLock();
 
     /**
      * Chaque appel est borné : sans délai, un Open5GS congestionné bloquerait le thread pour toujours,
@@ -100,10 +110,29 @@ public class Open5GSAdapter implements NetworkProvisioningPort {
             specification = trouvee.get().name();
             enregistrerDrone(abonne);
         } catch (RestClientException e) {
+            if (injoignable(e)) {
+                sessionOuverte = false;
+            }
             log.warn("[adapter.out] Open5GS : préparation impossible snssai={} : {}", configuration.snssai(), e.getMessage());
             return ResultatProvisionnement.echec("Simulateur Open5GS : " + e.getMessage());
         }
-        return creerSlice(abonne, configuration, specification);
+        return creerSliceSessionProtegee(abonne, configuration, specification);
+    }
+
+    private ResultatProvisionnement creerSliceSessionProtegee(IdentiteReseau abonne, ConfigurationSlice configuration,
+                                                             String specification) {
+        if (!sessionOuverte) {
+            ouvertureSession.lock();
+            try {
+                // revérifier : un autre appel a pu ouvrir la session pendant l'attente du verrou
+                if (!sessionOuverte) {
+                    return creerSlice(abonne, configuration, specification);
+                }
+            } finally {
+                ouvertureSession.unlock();
+            }
+        }
+        return creerSlice(abonne, configuration, specification);   // hors du verrou : en parallèle
     }
 
     private ResultatProvisionnement creerSlice(IdentiteReseau abonne, ConfigurationSlice configuration, String specification) {
@@ -113,6 +142,7 @@ public class Open5GSAdapter implements NetworkProvisioningPort {
                     .body(Map.of("drone", abonne.imsi(), "sliceSpecification", specification))
                     .retrieve()
                     .toBodilessEntity();
+            sessionOuverte = true;
             log.info("[adapter.out] Open5GS : configuration appliquée snssai={}", configuration.snssai());
             return ResultatProvisionnement.succes();
         } catch (HttpClientErrorException.Conflict dejaPresente) {
@@ -123,15 +153,23 @@ public class Open5GSAdapter implements NetworkProvisioningPort {
             log.warn("[adapter.out] Open5GS : configuration refusée snssai={} : {}", configuration.snssai(), refus.getStatusCode());
             return ResultatProvisionnement.echec("Refus du simulateur Open5GS (" + refus.getStatusCode().value() + ")");
         } catch (RestClientException e) {
-            if (e instanceof ResourceAccessException
-                    && (e.getCause() instanceof ConnectException || e.getCause() instanceof HttpConnectTimeoutException)) {
-                // connexion refusée ou trop lente : la requête n'est jamais partie
+            if (injoignable(e)) {
+                sessionOuverte = false;
                 log.warn("[adapter.out] Open5GS : simulateur injoignable");
                 return ResultatProvisionnement.echec("Simulateur Open5GS injoignable");
             }
+            // 5xx : session à rouvrir. Réponse perdue ou trop lente : la laisser ouverte, sinon une simple
+            // congestion ferait attendre tous les appels l'un derrière l'autre, un délai complet à chaque fois.
+            sessionOuverte = !(e instanceof HttpServerErrorException);
             log.warn("[adapter.out] Open5GS : issue inconnue snssai={} : {}", configuration.snssai(), e.getMessage());
             return ResultatProvisionnement.indetermine("Issue inconnue côté Open5GS : " + e.getMessage());
         }
+    }
+
+    /** Connexion refusée ou trop lente à s'établir : la requête n'est jamais partie. */
+    private static boolean injoignable(RestClientException e) {
+        return e instanceof ResourceAccessException
+                && (e.getCause() instanceof ConnectException || e.getCause() instanceof HttpConnectTimeoutException);
     }
 
     /** Le simulateur exige un drone enregistré avant sa première slice ; 409 = déjà enregistré, c'est l'état voulu. */
