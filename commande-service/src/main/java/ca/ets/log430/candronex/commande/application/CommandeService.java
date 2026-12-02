@@ -9,6 +9,7 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.slf4j.MDC;
 import org.springframework.stereotype.Service;
+import org.springframework.beans.factory.annotation.Value;
 
 import java.time.Clock;
 import java.time.Instant;
@@ -34,6 +35,9 @@ public class CommandeService {
     private final CatalogueFacade catalogueFacade;
     private final ActivationPort activation;
     private final Clock horloge;
+
+    @Value("${candronex.activation.mode:REST}")
+    private String modeActivation = "REST";
 
     public CommandeService(CommandeRepository commandeRepository,
                            VerificationDronePort verificationDrone,
@@ -76,7 +80,10 @@ public class CommandeService {
         log.info("[application] commande créée commandeId={} elements={} etat={}",
                 nouvelle.id().valeur(), elements.size(), nouvelle.etat());
 
-        demanderActivations(nouvelle);   // UC-06, après l'enregistrement : la commande existe même si slice est indisponible
+        if ("REST".equalsIgnoreCase(modeActivation)) {
+            demanderActivations(nouvelle);   // UC-06, après l'enregistrement : la commande existe même si slice est indisponible
+        }
+
         return new ResultatCommande(nouvelle, true);
     }
 
@@ -94,7 +101,11 @@ public class CommandeService {
             throw new CleIdempotenceReutiliseeException();
         }
         log.info("[application] rejeu détecté, commande existante commandeId={}", existante.id().valeur());
-        demanderActivations(existante);
+
+        if ("REST".equalsIgnoreCase(modeActivation)) {
+            demanderActivations(existante);
+        }
+
         return new ResultatCommande(existante, false);
     }
 

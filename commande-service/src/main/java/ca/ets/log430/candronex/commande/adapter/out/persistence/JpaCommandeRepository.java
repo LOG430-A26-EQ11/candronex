@@ -7,6 +7,12 @@ import org.slf4j.LoggerFactory;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.stereotype.Repository;
 import org.springframework.transaction.annotation.Transactional;
+import ca.ets.log430.candronex.commande.adapter.out.event.CommandeAccepteePayload;
+import com.fasterxml.jackson.core.JsonProcessingException;
+import com.fasterxml.jackson.databind.ObjectMapper;
+import org.springframework.beans.factory.annotation.Value;
+import com.fasterxml.jackson.datatype.jsr310.JavaTimeModule;
+import com.fasterxml.jackson.databind.SerializationFeature;
 
 import java.util.Optional;
 
@@ -17,13 +23,22 @@ import java.util.Optional;
 @Repository
 public class JpaCommandeRepository implements CommandeRepository {
     private static final Logger log = LoggerFactory.getLogger(JpaCommandeRepository.class);
+    private static final ObjectMapper JSON =
+            new ObjectMapper()
+                    .registerModule(new JavaTimeModule())
+                    .disable(SerializationFeature.WRITE_DATES_AS_TIMESTAMPS);
 
     private final CommandeJpaRepository jpa;
     private final CommandeMapper mapper;
+    private final CommandeOutboxWriter outboxWriter;
 
-    JpaCommandeRepository(CommandeJpaRepository jpa, CommandeMapper mapper) {
+    @Value("${candronex.activation.mode:REST}")
+    private String modeActivation = "REST";
+
+    JpaCommandeRepository(CommandeJpaRepository jpa, CommandeMapper mapper, CommandeOutboxWriter outboxWriter) {
         this.jpa = jpa;
         this.mapper = mapper;
+        this.outboxWriter = outboxWriter;
     }
 
     /**
@@ -34,13 +49,49 @@ public class JpaCommandeRepository implements CommandeRepository {
     @Override
     public Commande enregistrerSiAbsent(Commande commande) {
         try {
-            jpa.saveAndFlush(mapper.versEntite(commande));
-            log.info("[adapter.out] JpaCommandeRepository.enregistrer commandeId={} elements={}",
-                    commande.id().valeur(), commande.elements().size());
+            if ("KAFKA".equalsIgnoreCase(modeActivation)) {
+
+                // Version B : commande et événement dans une même transaction
+                CommandeAccepteePayload evenement =
+                        CommandeAccepteePayload.depuis(commande);
+
+                String payload = JSON.writeValueAsString(evenement);
+
+                outboxWriter.enregistrer(
+                        commande,
+                        "CommandeAcceptee",
+                        payload
+                );
+
+            } else if ("REST".equalsIgnoreCase(modeActivation)) {
+
+                // Version A
+                jpa.saveAndFlush(mapper.versEntite(commande));
+
+            } else {
+                throw new IllegalStateException(
+                        "Mode d'activation inconnu : " + modeActivation
+                );
+            }
+
+            log.info(
+                    "Commande enregistrée : {} (mode={})",
+                    commande.id().valeur(),
+                    modeActivation
+            );
+
             return commande;
+
+        } catch (JsonProcessingException e) {
+            throw new IllegalStateException(
+                    "Impossible de générer le JSON de la commande", e
+            );
+
         } catch (DataIntegrityViolationException e) {
-            log.info("[adapter.out] requête simultanée avec la même clé : commande existante conservée");
-            return trouverParCle(commande.clientId(), commande.cleIdempotence()).orElseThrow(() -> e);
+            return trouverParCle(
+                    commande.clientId(),
+                    commande.cleIdempotence()
+            ).orElseThrow(() -> e);
         }
     }
 

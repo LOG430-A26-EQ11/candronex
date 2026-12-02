@@ -3,6 +3,7 @@ package ca.ets.log430.candronex;
 import org.springframework.boot.SpringApplication;
 import org.springframework.boot.autoconfigure.SpringBootApplication;
 import org.springframework.context.annotation.Bean;
+import org.springframework.scheduling.annotation.EnableScheduling;
 
 import java.time.Clock;
 
@@ -12,6 +13,7 @@ import java.time.Clock;
  * commande.*, catalogue.* et commun.*.
  */
 @SpringBootApplication
+@EnableScheduling
 public class CommandeServiceApplication {
     public static void main(String[] args) {
         SpringApplication.run(CommandeServiceApplication.class, args);

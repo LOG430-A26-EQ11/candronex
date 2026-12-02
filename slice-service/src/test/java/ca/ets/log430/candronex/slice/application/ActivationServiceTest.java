@@ -4,6 +4,10 @@ import ca.ets.log430.candronex.slice.domain.*;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
+import ca.ets.log430.candronex.slice.adapter.in.kafka.CommandeAccepteeConsumer;
+import com.fasterxml.jackson.databind.ObjectMapper;
+import com.fasterxml.jackson.datatype.jsr310.JavaTimeModule;
+
 import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
@@ -141,4 +145,47 @@ class ActivationServiceTest {
         assertThatThrownBy(() -> service.consulter("aerotech-demo", s.id().valeur().toString()))
                 .isInstanceOf(ServiceIntrouvableException.class);
     }
+
+
+    @Test
+    void evenementKafkaRecuDeuxFoisNActiveQuUneFois() {
+
+        var json = new ObjectMapper()
+                .registerModule(new JavaTimeModule());
+
+        var consumer = new CommandeAccepteeConsumer(service, json);
+
+        String message = """
+            {
+              "commandeId": "11111111-1111-1111-1111-111111111111",
+              "clientId": "inspectra-demo",
+              "acceptedAt": "2026-10-29T12:00:00Z",
+              "elements": [
+                {
+                  "elementId": "22222222-2222-2222-2222-222222222222",
+                  "droneId": "DRONE-001",
+                  "typeService": "C2",
+                  "caracteristiques": {
+                    "sst": 2,
+                    "sd": "000001",
+                    "dnn": "c2",
+                    "fiveQi": 7,
+                    "arp": 2,
+                    "ambrMontant": "20 Mbps",
+                    "ambrDescendant": "20 Mbps"
+                  }
+                }
+              ]
+            }
+            """;
+
+        // Kafka livre le même événement deux fois
+        consumer.recevoir(message);
+        consumer.recevoir(message);
+
+        // Un seul service et un seul appel réseau
+        assertThat(inventaire.services).hasSize(1);
+        assertThat(appelsAuReseau).hasValue(1);
+    }
+
 }

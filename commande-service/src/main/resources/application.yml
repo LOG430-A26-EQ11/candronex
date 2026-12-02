@@ -23,6 +23,15 @@ spring:
       ddl-auto: validate      # Flyway crée le schéma ; Hibernate vérifie seulement
     open-in-view: false
 
+  kafka:
+    bootstrap-servers: ${KAFKA_BOOTSTRAP_SERVERS:localhost:29092}
+    producer:
+      key-serializer: org.apache.kafka.common.serialization.StringSerializer
+      value-serializer: org.apache.kafka.common.serialization.StringSerializer
+      acks: all
+    admin:
+      auto-create: false
+
 springdoc:
   # Les erreurs sont documentées opération par opération (@ApiResponse), pas déduites de GestionnaireErreurs
   override-with-generic-response: false
@@ -44,3 +53,9 @@ candronex:
     url: ${DRONE_SERVICE_URL:http://drone-service:8081}   # adresse dans le réseau Docker
   slice-service:
     url: ${SLICE_SERVICE_URL:http://slice-service:8083}   # adresse dans le réseau Docker
+  outbox:
+    enabled: ${CANDRONEX_OUTBOX_ENABLED:false}
+    topic: ${CANDRONEX_OUTBOX_TOPIC:candronex.commande.v1}
+    poll-delay-ms: ${CANDRONEX_OUTBOX_POLL_DELAY_MS:5000}
+  activation:
+    mode: ${CANDRONEX_ACTIVATION_MODE:REST}
