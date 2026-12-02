@@ -31,7 +31,7 @@ class Open5GSAdapterTest {
 
     private static final String URL = "http://simulateur";
     private static final IdentiteReseau ABONNE = new IdentiteReseau("208930000000150");
-    // Catalogue aligné sur le cœur (V2__aligner_catalogue_reseau.sql) : S-NSSAI, DNN et QoS identiques
+    // Catalogue aligné sur le cœur (V3__aligner_catalogue_reseau.sql) : S-NSSAI, DNN et QoS identiques
     private static final ConfigurationSlice C2 = new ConfigurationSlice(2, "000001", "dronecmd", 80, 1, "10 Mbps", "10 Mbps");
     private static final String CATALOGUE = """
             [{"name": "commande-controle", "sst": 2, "sd": "000001", "dnn": "dronecmd", "fiveQi": 80, "arpPriority": 1, "uplink": "10 Mbps", "downlink": "10 Mbps"},

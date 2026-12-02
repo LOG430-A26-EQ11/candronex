@@ -96,7 +96,7 @@ class CommandeIntegrationTest {
         passerCommande(INSPECTRA, UUID.randomUUID().toString())
                 .andExpect(status().isCreated())
                 .andExpect(jsonPath("$.etat").value("EN_COURS"))
-                .andExpect(jsonPath("$.elements[0].caracteristiques.dnn").value("c2"));
+                .andExpect(jsonPath("$.elements[0].caracteristiques.dnn").value("dronecmd"));
     }
 
     @Test
