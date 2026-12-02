@@ -235,7 +235,8 @@
       "input_headers": [
         "Authorization",
         "X-Client-Id",
-        "X-Correlation-Id"
+        "X-Correlation-Id",
+        "traceparent"
       ],
       "output_encoding": "no-op",
       "backend": [
