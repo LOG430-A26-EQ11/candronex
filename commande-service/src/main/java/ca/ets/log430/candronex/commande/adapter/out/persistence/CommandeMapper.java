@@ -12,7 +12,8 @@ public class CommandeMapper {
 
     public CommandeJpaEntity versEntite(Commande commande) {
         CommandeJpaEntity entite = new CommandeJpaEntity(
-                commande.id().valeur(), commande.clientId().valeur(), commande.cleIdempotence().valeur());
+                commande.id().valeur(), commande.clientId().valeur(), commande.cleIdempotence().valeur(),
+                commande.flotteId(), commande.acceptedAt());
         List<ElementCommande> elements = commande.elements();
         for (int rang = 0; rang < elements.size(); rang++) {
             ElementCommande e = elements.get(rang);
@@ -38,6 +39,6 @@ public class CommandeMapper {
                 new CommandeId(entite.getId()),
                 new ClientId(entite.getClientId()),
                 new CleIdempotence(entite.getCleIdempotence()),
-                elements);
+                elements, entite.getFlotteId(), entite.getAcceptedAt());
     }
 }

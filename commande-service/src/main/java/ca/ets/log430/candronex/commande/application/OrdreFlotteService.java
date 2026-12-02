@@ -21,6 +21,11 @@ public class OrdreFlotteService {
 
     public ResultatCommande passer(String clientId, String cleIdempotence,
                                     UUID flotteId, List<String> typesService) {
+        return commandeService.passerOrdreFlotte(clientId, cleIdempotence, flotteId, typesService,
+                () -> construireElements(flotteId, typesService));
+    }
+
+    private List<PasserCommandeCommand.Element> construireElements(UUID flotteId, List<String> typesService) {
         List<String> drones = consultationFlotte.trouverDrones(flotteId)
                 .orElseThrow(FlotteIntrouvableException::new);
 
@@ -29,13 +34,10 @@ public class OrdreFlotteService {
                     "FLOTTE_VIDE", "La flotte doit contenir au moins un drone.");
         }
 
-        List<PasserCommandeCommand.Element> elements = drones.stream()
+        return drones.stream()
                 .flatMap(droneId -> typesService.stream()
                         .map(type -> new PasserCommandeCommand.Element(droneId, type)))
                 .toList();
-
-        return commandeService.passer(
-                new PasserCommandeCommand(clientId, cleIdempotence, elements));
     }
 
     private static class FlotteIntrouvableException extends RessourceIntrouvableException {

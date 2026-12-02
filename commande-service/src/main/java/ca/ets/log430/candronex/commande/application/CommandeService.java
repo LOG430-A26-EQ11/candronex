@@ -17,6 +17,8 @@ import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
+import java.util.UUID;
+import java.util.function.Supplier;
 import java.util.stream.Collectors;
 
 /**
@@ -49,28 +51,34 @@ public class CommandeService {
 
     /** UC-04 : commander les services d'un drone ; UC-06 est déclenché pour chaque élément. */
     public ResultatCommande passer(PasserCommandeCommand commande) {
-        ClientId clientId = new ClientId(commande.clientId());
-        CleIdempotence cle = new CleIdempotence(commande.cleIdempotence());
-        log.info("[application] CommandeService.passer clientId={} cle={}", clientId.valeur(), cle.valeur());
+        return passer(new ClientId(commande.clientId()), new CleIdempotence(commande.cleIdempotence()),
+                null, List.of(), () -> commande.elements() == null ? List.of() : commande.elements());
+    }
 
-        List<PasserCommandeCommand.Element> demandes =
-                commande.elements() == null ? List.of() : commande.elements();
+    ResultatCommande passerOrdreFlotte(String clientId, String cle, UUID flotteId, List<String> typesService,
+                                       Supplier<List<PasserCommandeCommand.Element>> construireElements) {
+        return passer(new ClientId(clientId), new CleIdempotence(cle), flotteId, typesService, construireElements);
+    }
 
-        // Flux 1a : requête répétée -> la commande existante, sans rien recréer
+    private ResultatCommande passer(ClientId clientId, CleIdempotence cle, UUID flotteId,
+                                     List<String> typesService,
+                                     Supplier<List<PasserCommandeCommand.Element>> construireElements) {
         Optional<Commande> existante = commandeRepository.trouverParCle(clientId, cle);
         if (existante.isPresent()) {
-            return rejouer(existante.get(), demandes);
+            return rejouer(existante.get(), flotteId, typesService, construireElements);
         }
+
+        List<PasserCommandeCommand.Element> demandes = construireElements.get();
 
         List<ElementCommande> elements = demandes.stream()
                 .map(demande -> creerElement(clientId, demande))
                 .toList();
 
-        Commande nouvelle = Commande.creer(clientId, cle, elements);
+        Commande nouvelle = Commande.creer(clientId, cle, elements, flotteId, horloge.instant());
         Commande enregistree = commandeRepository.enregistrerSiAbsent(nouvelle);
         if (!enregistree.id().equals(nouvelle.id())) {
             // Deux requêtes simultanées avec la même clé : l'autre a été enregistrée la première
-            return rejouer(enregistree, demandes);
+            return rejouer(enregistree, flotteId, typesService, () -> demandes);
         }
         MDC.put(CLE_MDC_COMMANDE, nouvelle.id().valeur().toString());
         log.info("[application] commande créée commandeId={} elements={} etat={}",
@@ -86,9 +94,13 @@ public class CommandeService {
      * et permet de rattraper une activation qui n'avait pas pu être demandée.
      * Même clé mais contenu différent -> 409 : ce n'est pas un rejeu, c'est une erreur du client.
      */
-    private ResultatCommande rejouer(Commande existante, List<PasserCommandeCommand.Element> demandes) {
+    private ResultatCommande rejouer(Commande existante, UUID flotteId, List<String> typesService,
+                                     Supplier<List<PasserCommandeCommand.Element>> construireElements) {
         MDC.put(CLE_MDC_COMMANDE, existante.id().valeur().toString());
-        if (!memeContenu(existante, demandes)) {
+        boolean memeDemande = flotteId == null
+                ? existante.flotteId() == null && memeContenu(existante, construireElements.get())
+                : flotteId.equals(existante.flotteId()) && memesServices(existante, typesService);
+        if (!memeDemande) {
             log.warn("[application] clé d'idempotence réutilisée avec un contenu différent commandeId={}",
                     existante.id().valeur());
             throw new CleIdempotenceReutiliseeException();
@@ -96,6 +108,13 @@ public class CommandeService {
         log.info("[application] rejeu détecté, commande existante commandeId={}", existante.id().valeur());
         demanderActivations(existante);
         return new ResultatCommande(existante, false);
+    }
+
+    private static boolean memesServices(Commande existante, List<String> typesService) {
+        Set<String> services = existante.elements().stream()
+                .map(element -> element.typeService().valeur())
+                .collect(Collectors.toSet());
+        return typesService.size() == services.size() && services.equals(Set.copyOf(typesService));
     }
 
     /** Même contenu = mêmes couples (drone, service), dans n'importe quel ordre. */
@@ -111,7 +130,7 @@ public class CommandeService {
 
     /** UC-06, étape 1 : demander l'activation de chaque élément ; acceptedAt marque le début de la mesure du P95. */
     private void demanderActivations(Commande commande) {
-        Instant acceptedAt = horloge.instant();
+        Instant acceptedAt = commande.acceptedAt() == null ? horloge.instant() : commande.acceptedAt();
         Map<ElementId, EtatElement> etats = new HashMap<>();
         for (ElementCommande element : commande.elements()) {
             activation.demanderActivation(commande.clientId(), commande.id(), element, acceptedAt)
@@ -147,8 +166,17 @@ public class CommandeService {
     /** Consultation d'une commande, toujours filtrée par client ; l'état des éléments vient de l'inventaire. */
     public Commande consulter(String clientId, String commandeId) {
         CommandeId id = CommandeId.depuis(commandeId);
+        return consulter(clientId, id, null);
+    }
+
+    public Commande consulterOrdreFlotte(String clientId, UUID flotteId, UUID ordreId) {
+        return consulter(clientId, new CommandeId(ordreId), flotteId);
+    }
+
+    private Commande consulter(String clientId, CommandeId id, UUID flotteId) {
         MDC.put(CLE_MDC_COMMANDE, id.valeur().toString());
         Commande commande = commandeRepository.trouver(new ClientId(clientId), id)
+                .filter(resultat -> flotteId == null || flotteId.equals(resultat.flotteId()))
                 .orElseThrow(() -> new CommandeIntrouvableException(id));
         activation.etatsDesElements(commande.clientId(), commande.id())
                 .ifPresentOrElse(commande::refleterEtatsDesServices,

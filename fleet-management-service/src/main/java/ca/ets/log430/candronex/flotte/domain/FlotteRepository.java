@@ -7,9 +7,10 @@ import java.util.UUID;
 import java.util.List;
 
 public interface FlotteRepository {
-    void sauvegarder(Flotte flotte);
+    void sauvegarder(Flotte flotte, List<String> drones);
 
     Optional<Flotte> trouver(ClientId clientId, UUID id);
     void ajouterDrone(ClientId clientId, UUID flotteId, String droneId);
+    void retirerDrone(ClientId clientId, UUID flotteId, String droneId);
     List<String> listerDrones(ClientId clientId, UUID flotteId);
 }

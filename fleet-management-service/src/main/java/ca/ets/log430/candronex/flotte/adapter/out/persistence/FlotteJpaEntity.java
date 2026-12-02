@@ -19,16 +19,24 @@ public class FlotteJpaEntity {
     @Column(nullable = false, length = 100)
     private String nom;
 
+    @Column(name = "version_composition", nullable = false)
+    private long versionComposition;
+
     protected FlotteJpaEntity() {
     }
 
-    public FlotteJpaEntity(UUID id, String clientId, String nom) {
+    public FlotteJpaEntity(UUID id, String clientId, String nom, long versionComposition) {
         this.id = id;
         this.clientId = clientId;
         this.nom = nom;
+        this.versionComposition = versionComposition;
     }
 
     public String getNom() {
         return nom;
+    }
+
+    public long getVersionComposition() {
+        return versionComposition;
     }
 }
