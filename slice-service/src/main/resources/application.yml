@@ -29,6 +29,16 @@ spring:
           issuer-uri: ${JWT_ISSUER:http://localhost:8081/realms/candronex}
           # Audience attendue (aud) : un jeton émis pour une autre API est refusé
           audiences: candronex-api
+      client:
+        registration:
+          slice-service:
+            provider: keycloak
+            client-id: slice-service
+            client-secret: ${SLICE_SERVICE_CLIENT_SECRET}
+            authorization-grant-type: client_credentials
+        provider:
+          keycloak:
+            token-uri: http://keycloak:8080/realms/candronex/protocol/openid-connect/token
   jpa:
     hibernate:
       ddl-auto: validate      # Flyway crée le schéma ; Hibernate vérifie seulement

@@ -16,6 +16,9 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.security.oauth2.jwt.Jwt;
+import org.springframework.web.bind.annotation.RequestHeader;
+import org.springframework.http.HttpStatus;
+import org.springframework.web.server.ResponseStatusException;
 
 import java.net.URI;
 
@@ -99,9 +102,29 @@ public class DroneController {
     public IdentiteReseauResponse identiteReseau(
             @Parameter(hidden = true) @AuthenticationPrincipal Jwt jeton,
             @Parameter(description = "Identifiant du drone", example = "DRONE-600")
-            @PathVariable String droneId) {
-        String clientId = jeton.getClaimAsString("azp");
-        log.info("[adapter.in] GET /api/drone-service/v1/drone/{}/identite-reseau clientId={}", droneId, clientId);
+            @PathVariable String droneId,
+            @Parameter(hidden = true)
+            @RequestHeader(value = "X-CanDroneX-Client-Id", required = false)
+            String clientIdDemande) {
+
+        // Identité vérifiée par Keycloak
+        String appelant = jeton.getClaimAsString("azp");
+        String clientId = appelant;
+        if ("slice-service".equals(appelant)) {
+            // Le service technique doit indiquer le propriétaire
+            if (clientIdDemande == null || clientIdDemande.isBlank()) {
+                throw new ResponseStatusException(
+                        HttpStatus.FORBIDDEN,
+                        "Client propriétaire requis");
+            }
+            clientId = clientIdDemande;
+        } else if (clientIdDemande != null) {
+            throw new ResponseStatusException(
+                    HttpStatus.FORBIDDEN,
+                    "En-tête réservé au service technique"
+            );
+        }
+        log.info("[adapter.in] GET identite-reseau appelant={} clientId={} droneId={}", appelant, clientId, droneId);
         return IdentiteReseauResponse.depuis(droneService.consulter(clientId, droneId));
     }
 }

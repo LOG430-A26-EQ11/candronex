@@ -172,6 +172,7 @@ services:
       SPRING_DATASOURCE_URL: jdbc:postgresql://slice-db:5432/slice
       SPRING_DATASOURCE_USERNAME: slice
       SPRING_DATASOURCE_PASSWORD: slice
+      SLICE_SERVICE_CLIENT_SECRET: ${SLICE_SERVICE_CLIENT_SECRET}
       DRONE_SERVICE_URL: http://drone-service:8081   # dépendance REST vers drone-service (IMSI)
       # Réseau 5G simulé (MockOpen5GSAdapter) : valeurs par défaut de l'énoncé, modifiables via .env
       MOCK_LATENCE_MIN_MS: ${MOCK_LATENCE_MIN_MS:-300}
