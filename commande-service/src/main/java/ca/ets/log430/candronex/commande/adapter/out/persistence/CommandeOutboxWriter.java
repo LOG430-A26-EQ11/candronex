@@ -2,12 +2,15 @@
 package ca.ets.log430.candronex.commande.adapter.out.persistence;
 
 import ca.ets.log430.candronex.commande.domain.Commande;
+import ca.ets.log430.candronex.commun.ContexteTraceOutbox;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.annotation.Transactional;
 import jakarta.persistence.EntityManager;
 import java.time.Instant;
 import java.time.ZoneOffset;
+import java.util.ArrayList;
 import java.util.List;
+import java.util.UUID;
 import java.util.function.Function;
 
 @Component
@@ -88,14 +91,36 @@ public class CommandeOutboxWriter {
         }
 
         // 3. Enregistrer tous les événements dans la même transaction
-        var evenements = messages.stream()
+        var evenements = new ArrayList<OutboxEventJpaEntity>();
+        if (commande.flotteId() != null) {
+            var id = commande.id().valeur();
+            var eventId = UUID.randomUUID();
+            var payload = JSON.createObjectNode();
+            payload.put("eventId", eventId.toString());
+            payload.put("eventType", "FleetConfigurationAccepted");
+            payload.put("schemaVersion", 1);
+            payload.put("occurredAt", acceptedAt.toString());
+            payload.put("acceptedAt", acceptedAt.toString());
+            payload.put("producer", "commande-service");
+            payload.put("clientId", commande.clientId().valeur());
+            payload.put("correlationId", id.toString());
+            payload.putNull("causationId");
+            payload.put("commandeId", id.toString());
+            payload.put("flotteId", commande.flotteId().toString());
+            payload.put("totalElements", messages.size());
+            payload.put("revision", 0);
+            ContexteTraceOutbox.enregistrer(payload);
+            evenements.add(new OutboxEventJpaEntity(
+                    id, "FleetConfigurationAccepted", payload.toString(), id.toString(), eventId));
+        }
+        evenements.addAll(messages.stream()
                 .map(m -> new OutboxEventJpaEntity(
                         commande.id().valeur(),
                         m.eventType(),
                         m.payload(),
                         m.kafkaKey(), eventId(m.payload())
                 ))
-                .toList();
+                .toList());
 
         outbox.saveAllAndFlush(evenements);
     }

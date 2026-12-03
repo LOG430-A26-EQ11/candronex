@@ -28,6 +28,18 @@ class CommandeAccepteeConsumerTest {
     private ActivationService activationService;
 
     @Test
+    void ignoreLesNotificationsAgregeesDeFlotte() {
+        var consumer = new CommandeAccepteeConsumer(activationService, new ObjectMapper());
+        consumer.recevoir("""
+                {"eventType":"FleetConfigurationAccepted","totalElements":4}
+                """);
+        consumer.recevoir("""
+                {"eventType":"FleetConfigurationProgressed","processedElements":2,"totalElements":4}
+                """);
+        verifyNoInteractions(activationService);
+    }
+
+    @Test
     void transformeEvenementKafkaEnDemandeActivation() {
 
         ObjectMapper json = new ObjectMapper()
