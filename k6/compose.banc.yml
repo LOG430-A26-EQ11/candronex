@@ -6,6 +6,8 @@ services:
     ports: !reset []
   api-gateway:
     ports: !reset []
+  kafka-saga:
+    ports: !reset []
   jaeger:
     ports: !reset []
   prometheus:

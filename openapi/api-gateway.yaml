@@ -137,6 +137,12 @@ paths:
           in: query
           description: Limite le détail aux drones prêts ou aux drones non prêts, selon la valeur.
           schema: { type: boolean }
+        - name: configuration
+          in: query
+          description: Limite le détail à un état de configuration tout en conservant les compteurs de l’ordre.
+          schema:
+            type: string
+            enum: [PENDING, CONFIGURING, CONFIGURED, FAILED, INDETERMINATE, CANCELLED, COMPENSATED, COMPENSATION_FAILED]
       responses:
         "200":
           description: Suivi agrégé et page de détail des drones
@@ -504,6 +510,9 @@ components:
         etatOrdre: { type: string }
         versionProjection: { type: integer, format: int64, minimum: 0 }
         misAJourLe: { type: string, format: date-time }
+        acceptedAt: { type: [string, "null"], format: date-time }
+        firstConfiguredAt: { type: [string, "null"], format: date-time }
+        completedAt: { type: [string, "null"], format: date-time }
         compteursConfiguration:
           type: object
           additionalProperties: { type: integer, format: int64, minimum: 0 }
@@ -544,6 +553,8 @@ components:
         etatConfiguration: { type: string }
         etatConnectivite: { type: string }
         erreur: { type: [string, "null"] }
+        configuredAt: { type: [string, "null"], format: date-time }
+        completedAt: { type: [string, "null"], format: date-time }
   securitySchemes:
     keycloak:
       type: oauth2
