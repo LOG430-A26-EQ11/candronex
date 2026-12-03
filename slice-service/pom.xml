@@ -16,6 +16,10 @@
     <description>Contextes Activation et Inventaire de services — UC-06</description>
 
     <dependencies>
+        <dependency>
+            <groupId>io.opentelemetry</groupId>
+            <artifactId>opentelemetry-api</artifactId>
+        </dependency>
         <!-- Adaptateur d'entrée : API REST -->
         <dependency>
             <groupId>org.springframework.boot</groupId>

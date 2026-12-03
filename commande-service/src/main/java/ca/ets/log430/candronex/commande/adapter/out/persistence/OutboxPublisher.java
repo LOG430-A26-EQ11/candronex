@@ -1,5 +1,6 @@
 package ca.ets.log430.candronex.commande.adapter.out.persistence;
 
+import ca.ets.log430.candronex.commun.ContexteTraceOutbox;
 import org.apache.kafka.clients.producer.ProducerRecord;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -64,7 +65,9 @@ public class OutboxPublisher {
                 var message = new ProducerRecord<>(topic, cleKafka, evenement.getPayload());
                 message.headers().add("eventId",
                         evenement.getEventId().toString().getBytes(StandardCharsets.UTF_8));
-                envois.add(new Envoi(evenement, kafkaTemplate.send(message)));
+                try (var contexte = ContexteTraceOutbox.restaurer(evenement.getPayload())) {
+                    envois.add(new Envoi(evenement, kafkaTemplate.send(message)));
+                }
             } catch (RuntimeException e) {
                 log.warn("Envoi Kafka impossible pour {} : nouvel essai au prochain cycle",
                         evenement.getEventId(), e);

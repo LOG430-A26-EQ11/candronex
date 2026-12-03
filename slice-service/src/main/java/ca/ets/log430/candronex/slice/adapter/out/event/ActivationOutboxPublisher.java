@@ -1,6 +1,7 @@
 
 package ca.ets.log430.candronex.slice.adapter.out.event;
 
+import ca.ets.log430.candronex.commun.ContexteTraceOutbox;
 import org.apache.kafka.clients.producer.ProducerRecord;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -62,7 +63,7 @@ public class ActivationOutboxPublisher {
                 FROM outbox_activation
                 WHERE published_at IS NULL
                 ORDER BY created_at, id
-                LIMIT 100 FOR UPDATE SKIP LOCKED
+                LIMIT 250 FOR UPDATE SKIP LOCKED
                 """,
                 (rs, numero) -> new Evenement(
                         rs.getObject("id", UUID.class),
@@ -72,15 +73,20 @@ public class ActivationOutboxPublisher {
                 )
         );
 
+        if (evenements.isEmpty()) return;
+        jdbc.batchUpdate("UPDATE outbox_activation SET attempts=attempts+1 WHERE id=?",
+                evenements.stream().map(e -> new Object[]{e.id()}).toList());
+
         record Envoi(Evenement evenement, java.util.concurrent.CompletableFuture<?> confirmation) {}
         List<Envoi> envois = new java.util.ArrayList<>();
         for (Evenement evenement : evenements) {
             try {
-                jdbc.update("UPDATE outbox_activation SET attempts=attempts+1 WHERE id=?", evenement.id());
                 var message = new ProducerRecord<String,String>(topic, evenement.kafkaKey(), evenement.payload());
                 message.headers().add("eventId", evenement.id().toString().getBytes(StandardCharsets.UTF_8));
                 message.headers().add("eventType", evenement.eventType().getBytes(StandardCharsets.UTF_8));
-                envois.add(new Envoi(evenement, kafka.send(message)));
+                try (var contexte = ContexteTraceOutbox.restaurer(evenement.payload())) {
+                    envois.add(new Envoi(evenement, kafka.send(message)));
+                }
             } catch (RuntimeException e) {
                 log.warn("[Outbox] Envoi à reprendre id={}", evenement.id(), e);
             }

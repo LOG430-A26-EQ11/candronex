@@ -1,5 +1,6 @@
 package ca.ets.log430.candronex.commande.adapter.out.persistence;
 
+import ca.ets.log430.candronex.commun.ContexteTraceOutbox;
 import ca.ets.log430.candronex.commande.adapter.out.event.CommandeAccepteePayload;
 import ca.ets.log430.candronex.commande.domain.*;
 import ca.ets.log430.candronex.commun.domaine.DonneeInvalideException;
@@ -80,6 +81,7 @@ public class JpaCycleVieCommandeRepository implements CycleVieCommandePort {
             payload.put("clientId", d.clientId());
             payload.put("acceptedAt", base.acceptedAt().toString());
             payload.put("motif", d.motif());
+            ContexteTraceOutbox.enregistrer(payload);
             payload.set("elements", json.valueToTree(List.of(element)));
             String cle = cleParService ? UUID.nameUUIDFromBytes((element.droneId() + "|" + element.typeService())
                     .getBytes(StandardCharsets.UTF_8)).toString() : element.droneId();

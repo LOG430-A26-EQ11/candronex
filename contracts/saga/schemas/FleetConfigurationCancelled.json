@@ -80,6 +80,14 @@
     "cancelledOrCompensated": {
       "type": "integer",
       "minimum": 0
+    },
+    "traceparent": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{2}-[0-9a-f]{32}-[0-9a-f]{16}-[0-9a-f]{2}$"
+    },
+    "tracestate": {
+      "type": "string",
+      "maxLength": 512
     }
   }
 }

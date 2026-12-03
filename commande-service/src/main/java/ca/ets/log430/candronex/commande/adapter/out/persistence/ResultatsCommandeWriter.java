@@ -1,5 +1,6 @@
 package ca.ets.log430.candronex.commande.adapter.out.persistence;
 
+import ca.ets.log430.candronex.commun.ContexteTraceOutbox;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import org.springframework.jdbc.core.JdbcTemplate;
@@ -71,6 +72,7 @@ public class ResultatsCommandeWriter {
         payload.put("commandeId", id.toString()); payload.put("flotteId", flotte.toString());
         payload.put("totalElements", etats.size()); payload.put("configured", actifs); payload.put("cancelledOrCompensated", retires);
         payload.put("failed", etats.size() - actifs - retires);
+        ContexteTraceOutbox.enregistrer(payload);
         outbox.saveAndFlush(new OutboxEventJpaEntity(id, type, payload.toString(), id.toString(), finId));
     }
     private record Element(UUID id, String etat, long revision) {}

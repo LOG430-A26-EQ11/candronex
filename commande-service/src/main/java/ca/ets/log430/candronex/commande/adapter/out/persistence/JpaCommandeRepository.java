@@ -1,5 +1,6 @@
 package ca.ets.log430.candronex.commande.adapter.out.persistence;
 
+import ca.ets.log430.candronex.commun.ContexteTraceOutbox;
 import ca.ets.log430.candronex.commande.domain.*;
 import ca.ets.log430.candronex.commun.domaine.ClientId;
 import org.slf4j.Logger;
@@ -126,6 +127,7 @@ public class JpaCommandeRepository implements CommandeRepository {
         json.put("occurredAt", e.acceptedAt().toString());
         json.put("producer", "commande-service");
         json.put("correlationId", e.commandeId().toString());
+        ContexteTraceOutbox.enregistrer(json);
         return JSON.writeValueAsString(json);
     }
 

@@ -1,5 +1,6 @@
 package ca.ets.log430.candronex.slice.adapter.out.event;
 
+import ca.ets.log430.candronex.commun.ContexteTraceOutbox;
 import ca.ets.log430.candronex.slice.domain.Service;
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.ObjectMapper;
@@ -57,6 +58,7 @@ public class ActivationOutboxWriter {
             corps.put("occurredAt", java.time.Instant.now().toString());
             corps.put("producer", "slice-service");
             corps.put("correlationId", service.origine().commandeId().toString());
+            ContexteTraceOutbox.enregistrer(corps);
             String payload = mapper.writeValueAsString(corps);
 
             jdbc.update("""
