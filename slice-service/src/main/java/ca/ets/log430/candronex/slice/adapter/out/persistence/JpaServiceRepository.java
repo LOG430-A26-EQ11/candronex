@@ -15,12 +15,66 @@ import java.util.UUID;
 
 /** Adaptateur de sortie : implémente le port ServiceRepository avec JPA et PostgreSQL. */
 @Repository
-public class JpaServiceRepository implements ServiceRepository {
+public class JpaServiceRepository implements ServiceRepository, CycleVieActivationRepository {
     private static final Logger log = LoggerFactory.getLogger(JpaServiceRepository.class);
 
     private final ServiceJpaRepository jpa;
     private final ServiceMapper mapper;
     private final ActivationOutboxWriter outboxWriter;
+    @org.springframework.beans.factory.annotation.Autowired
+    private org.springframework.jdbc.core.JdbcTemplate jdbc;
+    @jakarta.persistence.PersistenceContext
+    private jakarta.persistence.EntityManager entityManager;
+
+    @Override
+    public Service verrouiller(ServiceId id) {
+        jdbc.queryForObject("SELECT id FROM service WHERE id=? FOR UPDATE", UUID.class, id.valeur());
+        var entite = jpa.findById(id.valeur()).orElseThrow(() -> new ServiceIntrouvableException(id));
+        entityManager.refresh(entite);
+        return mapper.versDomaine(entite);
+    }
+
+    @Override
+    public void verrouillerDrone(Service service) {
+        jdbc.queryForList("SELECT pg_advisory_xact_lock(hashtextextended(?, 0))",
+                service.clientId().valeur() + "/" + service.droneId().valeur());
+    }
+
+    @Override
+    public void incrementerTentative(ServiceId id) {
+        jdbc.update("UPDATE service SET tentative = tentative + 1 WHERE id = ?", id.valeur());
+    }
+
+    @Override
+    public boolean enregistrerEvenement(UUID eventId, UUID elementId) {
+        return jdbc.update("INSERT INTO inbox_activation(event_id,element_id) VALUES (?,?) ON CONFLICT DO NOTHING", eventId, elementId) == 1;
+    }
+
+    @Override
+    public boolean dejaTraite(UUID eventId, UUID elementId) {
+        return jdbc.queryForObject("SELECT COUNT(*) FROM inbox_activation WHERE event_id=? AND element_id=?", Integer.class, eventId, elementId) > 0;
+    }
+
+    @Override
+    public boolean activationExpiree(ServiceId id, java.time.Instant limite) {
+        return jdbc.queryForObject("SELECT COUNT(*) FROM service WHERE id=? AND etat='EN_ACTIVATION' AND (activation_started_at IS NULL OR activation_started_at < ?)",
+                Integer.class, id.valeur(), java.sql.Timestamp.from(limite)) > 0;
+    }
+
+    @Override
+    public List<ServiceId> activationsExpirees(java.time.Instant limite) {
+        return jdbc.queryForList("SELECT id FROM service WHERE etat='EN_ACTIVATION' AND (activation_started_at IS NULL OR activation_started_at < ?) ORDER BY activation_started_at NULLS FIRST LIMIT 5", UUID.class,
+                java.sql.Timestamp.from(limite)).stream().map(ServiceId::new).toList();
+    }
+
+    @Override
+    public boolean autreAssociationPotentielle(Service s) {
+        return jdbc.queryForObject("""
+                SELECT COUNT(*) FROM service WHERE id<>? AND client_id=? AND drone_id=?
+                AND sst=? AND sd=? AND dnn=? AND etat IN ('ACTIF','EN_ACTIVATION','ECHEC_INDETERMINE','ECHEC_COMPENSATION')
+                """, Integer.class, s.id().valeur(), s.clientId().valeur(), s.droneId().valeur(),
+                s.configuration().sst(), s.configuration().sd(), s.configuration().dnn()) > 0;
+    }
 
     JpaServiceRepository(
             ServiceJpaRepository jpa,
@@ -33,8 +87,12 @@ public class JpaServiceRepository implements ServiceRepository {
     }
 
     @Override
+    @Transactional
     public boolean prendreEnChargeSiEnAttente(ServiceId id) {
-        return jpa.prendreEnChargeSiEnAttente(id.valeur()) == 1;
+        if (jpa.prendreEnChargeSiEnAttente(id.valeur()) != 1) return false;
+        Service service = jpa.findById(id.valeur()).map(mapper::versDomaine).orElseThrow(() -> new ServiceIntrouvableException(id));
+        outboxWriter.enregistrer(service);
+        return true;
     }
 
     /**

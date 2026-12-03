@@ -5,6 +5,8 @@ import ca.ets.log430.candronex.flotte.adapter.in.web.SuiviFlotteResponse.DroneSu
 import ca.ets.log430.candronex.flotte.adapter.in.web.SuiviFlotteResponse.ServiceSuivi;
 
 import java.util.ArrayList;
+import java.time.Instant;
+import java.util.Objects;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -17,7 +19,7 @@ final class SuiviFlotteMapper {
     private SuiviFlotteMapper() {}
     
     static SuiviFlotteResponse depuis(UUID flotteId, UUID ordreId, List<LigneSuivi> lignes,
-                                     int page, int taille, Boolean pret) {
+                                     int page, int taille, Boolean pret, String configuration) {
         LigneSuivi ordre = lignes.getFirst();
         List<DroneSuivi> drones = regrouperDrones(lignes);
 
@@ -32,7 +34,10 @@ final class SuiviFlotteMapper {
 
         long servicesTermines = compteurs.getOrDefault("CONFIGURED", 0L)
                 + compteurs.getOrDefault("FAILED", 0L)
-                + compteurs.getOrDefault("INDETERMINATE", 0L);
+                + compteurs.getOrDefault("INDETERMINATE", 0L)
+                + compteurs.getOrDefault("CANCELLED", 0L)
+                + compteurs.getOrDefault("COMPENSATED", 0L)
+                + compteurs.getOrDefault("COMPENSATION_FAILED", 0L);
         long denominateur = Math.max(totalServices, ordre.totalElements());
         double progression = denominateur == 0 ? 0.0 : 100.0 * servicesTermines / denominateur;
 
@@ -48,12 +53,25 @@ final class SuiviFlotteMapper {
         if (pret != null) {
             dronesFiltres = drones.stream().filter(drone -> drone.pret() == pret).toList();
         }
+        if (configuration != null) {
+            dronesFiltres = dronesFiltres.stream()
+                    .map(drone -> new DroneSuivi(drone.droneId(), drone.pret(), drone.services().stream()
+                            .filter(service -> configuration.equals(service.etatConfiguration())).toList()))
+                    .filter(drone -> !drone.services().isEmpty())
+                    .toList();
+        }
+        Instant premier = lignes.stream().map(LigneSuivi::configuredAt).filter(Objects::nonNull)
+                .min(Instant::compareTo).orElse(null);
+        Instant dernier = servicesTermines == denominateur
+                ? lignes.stream().map(LigneSuivi::completedAt).filter(Objects::nonNull)
+                        .max(Instant::compareTo).orElse(null)
+                : null;
         int totalDronesFiltres = dronesFiltres.size();
         int debut = (int) Math.min((long) page * taille, totalDronesFiltres);
         int fin = debut + Math.min(taille, totalDronesFiltres - debut);
         return new SuiviFlotteResponse(
                 flotteId, ordreId, ordre.etatOrdre(), ordre.versionProjection(),
-                ordre.misAJourLe(), compteurs, progression,
+                ordre.misAJourLe(), ordre.acceptedAt(), premier, dernier, compteurs, progression,
                 dronesConnectes, dronesPrets, page, taille, drones.size(),
                 totalDronesFiltres, dronesFiltres.subList(debut, fin));
     }
@@ -70,7 +88,7 @@ final class SuiviFlotteMapper {
                             ligne.typeService(),
                             ligne.etatConfiguration(),
                             ligne.etatConnectivite(),
-                            ligne.erreur()));
+                            ligne.erreur(), ligne.configuredAt(), ligne.completedAt()));
         }
 
         return servicesParDrone.entrySet().stream()

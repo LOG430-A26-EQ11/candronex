@@ -13,6 +13,7 @@ import java.util.function.Function;
 @Component
 public class CommandeOutboxWriter {
 
+    private static final com.fasterxml.jackson.databind.ObjectMapper JSON = new com.fasterxml.jackson.databind.ObjectMapper();
     private final CommandeJpaRepository commandes;
     private final OutboxEventJpaRepository outbox;
     private final CommandeMapper mapper;
@@ -55,6 +56,13 @@ public class CommandeOutboxWriter {
 
     }
 
+    private static java.util.UUID eventId(String payload) {
+        try {
+            var id = JSON.readTree(payload).path("eventId");
+            return id.isTextual() ? java.util.UUID.fromString(id.asText()) : java.util.UUID.randomUUID();
+        } catch (com.fasterxml.jackson.core.JsonProcessingException e) { throw new IllegalArgumentException("JSON invalide", e); }
+    }
+
     public record MessageOutbox(String eventType, String payload, String kafkaKey) {}
 
     @Transactional
@@ -71,7 +79,8 @@ public class CommandeOutboxWriter {
         }
 
         // 2. Utiliser la date persistée dans PostgreSQL (UTC)
-        Instant acceptedAt = entite.getCreeLe().toInstant(ZoneOffset.UTC);
+        Instant acceptedAt = entite.getAcceptedAt() != null
+                ? entite.getAcceptedAt() : entite.getCreeLe().toInstant(ZoneOffset.UTC);
         List<MessageOutbox> messages = construireMessages.apply(acceptedAt);
 
         if (messages == null || messages.size() != commande.elements().size()) {
@@ -84,7 +93,7 @@ public class CommandeOutboxWriter {
                         commande.id().valeur(),
                         m.eventType(),
                         m.payload(),
-                        m.kafkaKey()
+                        m.kafkaKey(), eventId(m.payload())
                 ))
                 .toList();
 

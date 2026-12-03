@@ -31,6 +31,9 @@ public class CommandeAccepteeConsumer {
 
     private final ActivationService activationService;
     private final ObjectMapper json;
+    @org.springframework.beans.factory.annotation.Autowired
+    private ca.ets.log430.candronex.slice.application.CycleVieActivationService cycle;
+
 
     public CommandeAccepteeConsumer(
             ActivationService activationService,
@@ -43,11 +46,28 @@ public class CommandeAccepteeConsumer {
             topics = "${candronex.kafka.topic}",
             containerFactory = "commandeKafkaListenerContainerFactory"
     )
-    public void recevoir(String message) {
+    public void recevoirKafka(String message, @org.springframework.messaging.handler.annotation.Header(name="eventId", required=false) byte[] entete) {
+        UUID eventId = entete == null ? null : UUID.fromString(new String(entete, java.nio.charset.StandardCharsets.UTF_8));
+        recevoirInterne(message, eventId);
+    }
+
+    public void recevoir(String message) { recevoirInterne(message, null); }
+
+    private void recevoirInterne(String message, UUID eventId) {
 
         try {
+            var arbre = json.readTree(message);
+            String action = arbre.path("eventType").asText("");
+            if (java.util.Set.of("FleetConfigurationCompleted", "FleetConfigurationPartiallyCompleted", "FleetConfigurationCancelled").contains(action)) return;
+            if (!action.isEmpty() && !action.equals("CommandeAcceptee") && !action.equals("RepriseConfigurationDemandee")
+                    && !action.equals("AnnulationConfigurationDemandee")) throw new IllegalArgumentException("Type d'événement inconnu " + action);
+            UUID identifiant = arbre.hasNonNull("eventId") ? UUID.fromString(arbre.path("eventId").asText()) : eventId;
+            String traceId = arbre.path("traceId").asText("");
+            if (traceId.matches("[0-9a-f]{32}")) MDC.put("traceId", traceId);
+            if (identifiant != null) MDC.put("causationId", identifiant.toString());
+            // Les nouveaux événements contiennent des métadonnées d'enveloppe supplémentaires.
             CommandeAcceptee evenement =
-                    json.readValue(message, CommandeAcceptee.class);
+                    json.readerFor(CommandeAcceptee.class).without(com.fasterxml.jackson.databind.DeserializationFeature.FAIL_ON_UNKNOWN_PROPERTIES).readValue(message);
 
             log.info("Commande Kafka reçue : {}",
                     evenement.commandeId());
@@ -71,7 +91,13 @@ public class CommandeAccepteeConsumer {
                         c.ambrDescendant()
                 );
 
-                activationService.traiterDepuisKafka(demande);
+                if (action.equals("RepriseConfigurationDemandee") || action.equals("AnnulationConfigurationDemandee")) {
+                    if (identifiant == null) throw new IllegalArgumentException("eventId obligatoire");
+                    cycle.traiter(identifiant, action, demande);
+                } else if (identifiant == null || !cycle.dejaTraite(identifiant, element.elementId())) {
+                    activationService.traiterDepuisKafka(demande);
+                    if (identifiant != null) cycle.memoriser(identifiant, element.elementId());
+                }
                 log.info(
                         "Traitement Kafka terminé : elementId={}",
                         element.elementId()
@@ -84,6 +110,8 @@ public class CommandeAccepteeConsumer {
             );
         } finally {
             MDC.remove("commandeId");
+            MDC.remove("traceId");
+            MDC.remove("causationId");
         }
     }
 

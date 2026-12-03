@@ -50,6 +50,11 @@
             <groupId>org.springframework.boot</groupId>
             <artifactId>spring-boot-starter-actuator</artifactId>
         </dependency>
+        <!-- Métriques au format Prometheus (/actuator/prometheus) : 4 Golden Signals et saturation du réseau -->
+        <dependency>
+            <groupId>io.micrometer</groupId>
+            <artifactId>micrometer-registry-prometheus</artifactId>
+        </dependency>
 
         <!-- Contrat OpenAPI (/v3/api-docs) et Swagger UI, générés à partir des contrôleurs -->
         <dependency>

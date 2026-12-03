@@ -1,0 +1,110 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "ServiceCompensationEchouee",
+  "type": "object",
+  "required": [
+    "eventId",
+    "eventType",
+    "schemaVersion",
+    "occurredAt",
+    "producer",
+    "clientId",
+    "correlationId",
+    "commandeId",
+    "serviceId",
+    "elementId",
+    "droneId",
+    "typeService",
+    "etatConfiguration",
+    "acceptedAt",
+    "revision"
+  ],
+  "properties": {
+    "eventId": {
+      "type": "string",
+      "format": "uuid"
+    },
+    "eventType": {
+      "const": "ServiceCompensationEchouee"
+    },
+    "schemaVersion": {
+      "const": 1
+    },
+    "occurredAt": {
+      "type": "string",
+      "format": "date-time"
+    },
+    "producer": {
+      "const": "slice-service"
+    },
+    "clientId": {
+      "type": "string",
+      "minLength": 1
+    },
+    "correlationId": {
+      "type": "string",
+      "format": "uuid"
+    },
+    "causationId": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "format": "uuid"
+    },
+    "traceId": {
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "commandeId": {
+      "type": "string",
+      "format": "uuid"
+    },
+    "serviceId": {
+      "type": "string",
+      "format": "uuid"
+    },
+    "elementId": {
+      "type": "string",
+      "format": "uuid"
+    },
+    "droneId": {
+      "type": "string",
+      "minLength": 1
+    },
+    "typeService": {
+      "type": "string",
+      "minLength": 1
+    },
+    "etatConfiguration": {
+      "const": "ECHEC_COMPENSATION"
+    },
+    "acceptedAt": {
+      "type": "string",
+      "format": "date-time"
+    },
+    "activatedAt": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "format": "date-time"
+    },
+    "erreur": {
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "revision": {
+      "type": "integer",
+      "minimum": 1
+    },
+    "completedAt": {
+      "type": "string",
+      "format": "date-time"
+    }
+  }
+}

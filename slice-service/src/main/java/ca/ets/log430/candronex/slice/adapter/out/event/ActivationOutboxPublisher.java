@@ -53,6 +53,7 @@ public class ActivationOutboxPublisher {
 
     @Scheduled(fixedDelayString =
             "${candronex.activation-outbox.poll-delay-ms:250}")
+    @org.springframework.transaction.annotation.Transactional
     public void publierEnAttente() {
 
         List<Evenement> evenements = jdbc.query("""
@@ -61,7 +62,7 @@ public class ActivationOutboxPublisher {
                 FROM outbox_activation
                 WHERE published_at IS NULL
                 ORDER BY created_at, id
-                LIMIT 100
+                LIMIT 100 FOR UPDATE SKIP LOCKED
                 """,
                 (rs, numero) -> new Evenement(
                         rs.getObject("id", UUID.class),
@@ -71,61 +72,34 @@ public class ActivationOutboxPublisher {
                 )
         );
 
+        record Envoi(Evenement evenement, java.util.concurrent.CompletableFuture<?> confirmation) {}
+        List<Envoi> envois = new java.util.ArrayList<>();
         for (Evenement evenement : evenements) {
             try {
-                jdbc.update("""
-                        UPDATE outbox_activation
-                        SET attempts = attempts + 1
-                        WHERE id = ?
-                        """, evenement.id());
-
-                ProducerRecord<String, String> message =
-                        new ProducerRecord<>(
-                                topic,
-                                evenement.kafkaKey(),
-                                evenement.payload()
-                        );
-
-                message.headers().add(
-                        "eventId",
-                        evenement.id().toString()
-                                .getBytes(StandardCharsets.UTF_8)
-                );
-
-                message.headers().add(
-                        "eventType",
-                        evenement.eventType()
-                                .getBytes(StandardCharsets.UTF_8)
-                );
-
-                // Attendre la confirmation du broker Kafka.
-                kafka.send(message).get(10, TimeUnit.SECONDS);
-
-                jdbc.update("""
-                        UPDATE outbox_activation
-                        SET published_at = CURRENT_TIMESTAMP
-                        WHERE id = ? AND published_at IS NULL
-                        """, evenement.id());
-
-                log.info(
-                        "[Outbox] Événement publié id={} type={}",
-                        evenement.id(),
-                        evenement.eventType()
-                );
-
+                jdbc.update("UPDATE outbox_activation SET attempts=attempts+1 WHERE id=?", evenement.id());
+                var message = new ProducerRecord<String,String>(topic, evenement.kafkaKey(), evenement.payload());
+                message.headers().add("eventId", evenement.id().toString().getBytes(StandardCharsets.UTF_8));
+                message.headers().add("eventType", evenement.eventType().getBytes(StandardCharsets.UTF_8));
+                envois.add(new Envoi(evenement, kafka.send(message)));
+            } catch (RuntimeException e) {
+                log.warn("[Outbox] Envoi à reprendre id={}", evenement.id(), e);
+            }
+        }
+        List<Object[]> confirmes = new java.util.ArrayList<>();
+        for (Envoi envoi : envois) {
+            try {
+                envoi.confirmation().get(10, TimeUnit.SECONDS);
+                confirmes.add(new Object[]{envoi.evenement().id()});
             } catch (InterruptedException e) {
                 Thread.currentThread().interrupt();
-                log.warn("[Outbox] Publication interrompue", e);
-                return;
-
+                break;
             } catch (Exception e) {
-                log.warn(
-                        "[Outbox] Échec de publication id={} ; nouvelle tentative ultérieure",
-                        evenement.id(),
-                        e
-                );
-                return;
+                log.warn("[Outbox] Confirmation à reprendre id={}", envoi.evenement().id(), e);
             }
+        }
+        if (!confirmes.isEmpty()) {
+            jdbc.batchUpdate("UPDATE outbox_activation SET published_at=CURRENT_TIMESTAMP WHERE id=? AND published_at IS NULL", confirmes);
+            log.info("[Outbox] {} / {} événements confirmés", confirmes.size(), evenements.size());
         }
     }
 }

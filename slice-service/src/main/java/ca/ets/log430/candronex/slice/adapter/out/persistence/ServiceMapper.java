@@ -14,7 +14,8 @@ public class ServiceMapper {
                 s.id().valeur(), s.origine().commandeId(), s.origine().elementId(),
                 s.clientId().valeur(), s.droneId().valeur(), s.typeService(),
                 c.sst(), c.sd(), c.dnn(), c.fiveQi(), c.arp(), c.ambrMontant(), c.ambrDescendant(),
-                s.etat().name(), s.acceptedAt(), s.activatedAt().orElse(null), s.causeEchec().orElse(null));
+                s.etat().name(), s.acceptedAt(), s.activatedAt().orElse(null), s.completedAt().orElse(null),
+                s.causeEchec().orElse(null));
     }
 
     public Service versDomaine(ServiceJpaEntity e) {
@@ -29,6 +30,7 @@ public class ServiceMapper {
                 e.getAcceptedAt(),
                 EtatService.valueOf(e.getEtat()),
                 e.getActivatedAt(),
+                e.getCompletedAt(),
                 e.getCauseEchec());
     }
 }

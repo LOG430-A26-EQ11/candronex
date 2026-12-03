@@ -20,7 +20,7 @@ interface ServiceJpaRepository extends JpaRepository<ServiceJpaEntity, UUID> {
     @Query(value = """
     UPDATE service
     SET etat = 'EN_ACTIVATION',
-        activation_started_at = CURRENT_TIMESTAMP
+        activation_started_at = CURRENT_TIMESTAMP, tentative = tentative + 1
     WHERE id = :id
       AND etat = 'EN_ATTENTE'
     """, nativeQuery = true)

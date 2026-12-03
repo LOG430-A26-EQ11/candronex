@@ -56,7 +56,15 @@ management:
   endpoints:
     web:
       exposure:
-        include: health
+        include: health,prometheus   # prometheus : joignable seulement du réseau interne (non routé par la passerelle)
+  metrics:
+    tags:
+      application: slice-service
+    distribution:
+      # Histogrammes : percentiles P50/P95/P99 calculés par Prometheus (histogram_quantile)
+      percentiles-histogram:
+        candronex.reseau: true
+        http.server.requests: true
 
 logging:
   pattern:
@@ -65,12 +73,24 @@ logging:
 candronex:
   drone-service:
     url: ${DRONE_SERVICE_URL:http://drone-service:8081}   # adresse dans le réseau Docker
+  reseau:
+    # Adaptateur du NetworkProvisioningPort : mock (mesures UC-17) ou open5gs (cœur fourni, démo et UC-18)
+    adaptateur: ${NETWORK_ADAPTER:mock}
+    # Garde-fou ReseauBorne : appels simultanés max vers le réseau (mock ou Open5GS, même valeur pour A et B).
+    # Valeur de départ ; la valeur retenue est choisie par mesure (4/8/16/32) et justifiée dans la doc.
+    concurrence-max: ${RESEAU_CONCURRENCE_MAX:16}
+  # Cœur Open5GS fourni, joint par l'API REST du simulateur (utilisé seulement si adaptateur = open5gs)
+  open5gs:
+    url: ${SIMULATEUR_URL:http://candronex-server:8091}
+    delai-connexion-ms: ${OPEN5GS_DELAI_CONNEXION_MS:2000}   # dépassé : requête jamais partie (ÉCHEC)
+    delai-lecture-ms: ${OPEN5GS_DELAI_LECTURE_MS:5000}       # dépassé : peut-être appliquée (INDÉTERMINÉ)
   # Réseau 5G simulé (MockOpen5GSAdapter) : valeurs par défaut de l'énoncé
   mock:
     latence-min-ms: ${MOCK_LATENCE_MIN_MS:300}
     latence-max-ms: ${MOCK_LATENCE_MAX_MS:1500}
     taux-echec: ${MOCK_TAUX_ECHEC:0.0}             # 0.0 = 0 %, 1.0 = 100 %
     delai-attente-ms: ${MOCK_DELAI_ATTENTE_MS:5000}  # au-delà : issue indéterminée
+    graine: ${MOCK_GRAINE:}
   kafka:
     consumer-enabled: ${CANDRONEX_KAFKA_CONSUMER_ENABLED:false}
     topic: ${CANDRONEX_KAFKA_TOPIC:candronex.commande.v1}

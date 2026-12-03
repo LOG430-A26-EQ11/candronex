@@ -8,6 +8,7 @@ import org.springframework.kafka.annotation.KafkaListener;
 import org.springframework.stereotype.Component;
 
 import java.util.UUID;
+import java.time.Instant;
 
 /** Projections CQRS alimentées par les événements des deux microservices. */
 @Component
@@ -24,6 +25,8 @@ public class SuiviEvenementsKafka {
     @KafkaListener(topics = "${candronex.kafka.commande-topic}", groupId = "candronex-fleet-projection-commandes-v1")
     public void commandeAcceptee(String message) throws Exception {
         JsonNode event = json.readTree(message);
+        String type = event.path("eventType").asText("");
+        if (!type.isEmpty() && !type.equals("CommandeAcceptee")) return;
         JsonNode flotte = event.path("flotteId");
         if (flotte.isMissingNode() || flotte.isNull() || flotte.asText().isBlank()) {
             return; // Commande individuelle : n'est pas un ordre de flotte.
@@ -36,6 +39,12 @@ public class SuiviEvenementsKafka {
             throw new IllegalArgumentException("CommandeAcceptee invalide pour une flotte");
         }
         for (JsonNode element : event.path("elements")) {
+            if (event.hasNonNull("acceptedAt")) {
+                projection.enregistrerElement(commandeId, flotteId, clientId, total,
+                        UUID.fromString(element.path("elementId").asText()), element.path("droneId").asText(),
+                        element.path("typeService").asText(), date(event, "acceptedAt"));
+                continue;
+            }
             projection.enregistrerElement(
                     commandeId, flotteId, clientId, total,
                     UUID.fromString(element.path("elementId").asText()),
@@ -47,6 +56,13 @@ public class SuiviEvenementsKafka {
     @KafkaListener(topics = "${candronex.kafka.activation-topic}", groupId = "candronex-fleet-projection-activation-v1")
     public void resultatActivation(String message) throws Exception {
         JsonNode e = json.readTree(message);
+        if (e.hasNonNull("revision")) {
+            projection.enregistrerResultat(UUID.fromString(e.path("eventId").asText()),
+                    UUID.fromString(e.path("commandeId").asText()), UUID.fromString(e.path("elementId").asText()),
+                    e.path("clientId").asText(), e.path("etatConfiguration").asText(),
+                    e.path("erreur").isNull() ? null : e.path("erreur").asText(), e.path("revision").asLong(), date(e, "activatedAt"), date(e, "completedAt"));
+            return;
+        }
         projection.enregistrerResultat(
                 UUID.fromString(e.path("eventId").asText()),
                 UUID.fromString(e.path("commandeId").asText()),
@@ -54,5 +70,8 @@ public class SuiviEvenementsKafka {
                 e.path("clientId").asText(),
                 e.path("etatConfiguration").asText(),
                 e.path("erreur").isNull() ? null : e.path("erreur").asText());
+    }
+    private static Instant date(JsonNode message, String champ) {
+        return message.hasNonNull(champ) ? Instant.parse(message.path(champ).asText()) : null;
     }
 }

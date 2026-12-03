@@ -1,0 +1,35 @@
+# Serveur MCP Streamable des trois adaptateurs, en HTTP et en HTTPS.
+# Le programme en ligne de commande ne démarre pas : ce profil ne fait qu'écouter.
+spring:
+  main:
+    web-application-type: servlet
+  ai:
+    mcp:
+      server:
+        enabled: true
+        stdio: false
+        protocol: STREAMABLE
+        name: candronex-mcp-server
+        version: 0.1.0
+        type: SYNC
+        request-timeout: 15m
+        instructions: >
+          Cycle de vie d'un drone CanDroneX, les mêmes opérations que l'API REST :
+          drones_register, puis slices_add (une slice du catalogue à la fois),
+          ueransim_start_drone (le drone ouvre lui-même ses sessions), observation
+          avec slices_list_active et events_list_recent, ueransim_replace_sessions
+          pour ouvrir ou fermer une session à chaud, ueransim_release_drone,
+          slices_remove et drones_unregister. Lecture : drones_list, drones_get,
+          slices_get, slices_list_catalog. Les écritures exigent confirm=true.
+        streamable-http:
+          mcp-endpoint: /mcp
+
+server:
+  address: 127.0.0.1
+  port: 8090
+
+candronex:
+  mcp:
+    https-port: 8443
+    keystore: config/mcp-localhost.p12
+    keystore-password: ${CANDRONEX_MCP_KEYSTORE_PASSWORD:candronex}

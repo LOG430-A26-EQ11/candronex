@@ -41,6 +41,8 @@ paths:
           headers:
             Location:
               description: URL du service
+              schema:
+                type: string
               style: simple
         "400":
           $ref: "#/components/responses/RequeteInvalide"
@@ -319,6 +321,9 @@ components:
           - ACTIF
           - ECHEC
           - ECHEC_INDETERMINE
+          - ANNULE
+          - COMPENSE
+          - ECHEC_COMPENSATION
           example: ACTIF
         serviceId:
           type: string

@@ -52,6 +52,8 @@ paths:
           headers:
             Location:
               description: URL de la commande créée
+              schema:
+                type: string
               style: simple
         "400":
           $ref: "#/components/responses/RequeteInvalide"
@@ -91,7 +93,19 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/CommandeResponse"
-          description: OK
+          description: Ordre existant
+        "201":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CommandeResponse"
+          description: Ordre REST
+        "202":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CommandeResponse"
+          description: Ordre Kafka accepté
       tags:
       - ordre-flotte-controller
   /api/commande-service/v1/commande/{commandeId}:
@@ -100,7 +114,7 @@ paths:
         L'état de chaque élément est actualisé depuis l'inventaire de slice-service ; s'il est indisponible, le dernier état connu est renvoyé. La commande d'un autre client donne 404.
 
         Codes d'erreur : 400 COMMANDE_ID_INVALIDE ; 404 COMMANDE_INTROUVABLE.
-      operationId: consulter
+      operationId: consulter_1
       parameters:
       - description: Identifiant de la commande (UUID)
         example: 6f1c2a9e-0b7d-4c3e-9a51-8d2e4f6b1a07
@@ -127,6 +141,90 @@ paths:
       summary: Consulter une commande du client (UC-04)
       tags:
       - Commandes
+  /api/commande-service/v1/commande/{commandeId}/annulation:
+    post:
+      operationId: annuler
+      parameters:
+      - in: path
+        name: commandeId
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - in: header
+        name: Idempotency-Key
+        required: true
+        schema:
+          type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/Cibles"
+        required: true
+      responses:
+        "202":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Acceptation"
+          description: Annulation acceptée
+      tags:
+      - cycle-vie-commande-controller
+  /api/commande-service/v1/commande/{commandeId}/reprise:
+    post:
+      operationId: reprendre
+      parameters:
+      - in: path
+        name: commandeId
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - in: header
+        name: Idempotency-Key
+        required: true
+        schema:
+          type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/Cibles"
+      responses:
+        "202":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Acceptation"
+          description: Reprise acceptée
+      tags:
+      - cycle-vie-commande-controller
+  /internal/flottes/{flotteId}/ordres/{ordreId}:
+    get:
+      operationId: consulter
+      parameters:
+      - in: path
+        name: flotteId
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - in: path
+        name: ordreId
+        required: true
+        schema:
+          type: string
+          format: uuid
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CommandeResponse"
+          description: OK
+      tags:
+      - ordre-flotte-controller
 components:
   responses:
     CleReutilisee:
@@ -221,6 +319,17 @@ components:
             $ref: "#/components/schemas/ProblemDetails"
       description: "Requête invalide : corps mal formé, champ ou en-tête obligatoire manquant, ou format refusé par le domaine"
   schemas:
+    Acceptation:
+      type: object
+      properties:
+        demandeId:
+          type: string
+          format: uuid
+        elements:
+          type: integer
+          format: int32
+        nouvelle:
+          type: boolean
     CaracteristiquesResponse:
       type: object
       description: Caractéristiques réseau copiées du catalogue au moment de la commande (figées)
@@ -228,25 +337,25 @@ components:
         ambrDescendant:
           type: string
           description: Débit agrégé maximal descendant
-          example: 20 Mbps
+          example: 10 Mbps
         ambrMontant:
           type: string
           description: Débit agrégé maximal montant
-          example: 20 Mbps
+          example: 10 Mbps
         arp:
           type: integer
           format: int32
           description: Priorité d'allocation et de rétention
-          example: 2
+          example: 1
         dnn:
           type: string
           description: Data Network Name
-          example: c2
+          example: dronecmd
         fiveQi:
           type: integer
           format: int32
           description: Classe de qualité de service 5G
-          example: 7
+          example: 80
         sd:
           type: string
           description: Slice Differentiator
@@ -256,6 +365,16 @@ components:
           format: int32
           description: Slice/Service Type
           example: 2
+    Cibles:
+      type: object
+      properties:
+        elementIds:
+          type: array
+          items:
+            type: string
+            format: uuid
+        motif:
+          type: string
     CommandeResponse:
       type: object
       description: Commande du client
@@ -329,6 +448,11 @@ components:
         flotteId:
           type: string
           format: uuid
+        submittedAt:
+          type: string
+          format: date-time
+          description: "Facultatif : heure d'envoi selon le client, conservée pour la mesure d'UC-17"
+          example: 2026-12-02T15:04:05.123Z
         typesService:
           type: array
           items:

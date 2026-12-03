@@ -1,0 +1,26 @@
+# Prometheus : collecte toutes les 5 s (assez fin pour suivre une flotte de 100 drones en ≤ 60 s).
+global:
+  scrape_interval: 5s
+  evaluation_interval: 5s
+
+scrape_configs:
+  # Agent OpenTelemetry de chaque service : métriques HTTP serveur/client (latence, trafic, erreurs) et JVM
+  # (CPU, mémoire, threads : saturation). Aucun changement de code dans les services.
+  - job_name: otel-agent
+    static_configs:
+      - targets:
+          - drone-service:9464
+          - commande-service:9464
+          - slice-service:9464
+          - fleet-management-service:9464
+
+  # Métriques applicatives de slice-service (Micrometer) : appels au réseau 5G, attente, places occupées.
+  - job_name: slice-service
+    metrics_path: /actuator/prometheus
+    static_configs:
+      - targets: ["slice-service:8083"]
+
+  # Passerelle KrakenD : requêtes entrantes (point d'entrée de tout le trafic B2B).
+  - job_name: api-gateway
+    static_configs:
+      - targets: ["api-gateway:9091"]

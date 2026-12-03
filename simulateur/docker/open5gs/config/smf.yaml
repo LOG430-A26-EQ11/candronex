@@ -1,0 +1,38 @@
+smf:
+  sbi:
+    server:
+      - address: 10.33.33.21
+        port: 7777
+    client:
+      nrf:
+        - uri: http://10.33.33.10:7777
+  pfcp:
+    server:
+      - address: 10.33.33.21
+    client:
+      upf:
+        - address: 10.33.33.22
+  gtpu:
+    server:
+      - address: 10.33.33.21
+  session:
+    - subnet: 10.45.0.0/16
+      gateway: 10.45.0.1
+      dnn: dronecmd
+    - subnet: 10.46.0.0/16
+      gateway: 10.46.0.1
+      dnn: droneimg
+  dns:
+    - 8.8.8.8
+    - 8.8.4.4
+  mtu: 1400
+  info:
+    - s_nssai:
+        - sst: 2
+          sd: "000001"
+          dnn:
+            - dronecmd
+        - sst: 1
+          sd: "000002"
+          dnn:
+            - droneimg

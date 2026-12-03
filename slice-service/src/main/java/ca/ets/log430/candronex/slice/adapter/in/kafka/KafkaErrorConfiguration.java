@@ -33,6 +33,7 @@ public class KafkaErrorConfiguration {
                 )
         );
 
+        recoverer.setFailIfSendResultIsError(true);
         return new DefaultErrorHandler(
                 recoverer,
                 new FixedBackOff(1000L, 2L)

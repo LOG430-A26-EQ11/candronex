@@ -2,6 +2,7 @@ package ca.ets.log430.candronex.commande.adapter.out.persistence;
 
 import jakarta.persistence.*;
 
+import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.UUID;
@@ -24,6 +25,14 @@ public class CommandeJpaEntity {
 
     @Column(name = "cree_le", insertable = false, updatable = false)
     private LocalDateTime creeLe;
+    @Column(name = "flotte_id")
+    private UUID flotteId;
+
+    @Column(name = "submitted_at")
+    private Instant submittedAt;
+
+    @Column(name = "accepted_at")
+    private Instant acceptedAt;
 
     // Relation JPA autorisée : à l'INTÉRIEUR de l'agrégat (ADR-0002)
     @OneToMany(mappedBy = "commande", cascade = CascadeType.ALL, orphanRemoval = true)
@@ -32,10 +41,14 @@ public class CommandeJpaEntity {
 
     protected CommandeJpaEntity() {}
 
-    public CommandeJpaEntity(UUID id, String clientId, String cleIdempotence) {
+    public CommandeJpaEntity(UUID id, String clientId, String cleIdempotence, UUID flotteId,
+                             Instant submittedAt, Instant acceptedAt) {
         this.id = id;
         this.clientId = clientId;
         this.cleIdempotence = cleIdempotence;
+        this.flotteId = flotteId;
+        this.submittedAt = submittedAt;
+        this.acceptedAt = acceptedAt;
     }
 
     public void ajouterElement(ElementCommandeJpaEntity element) {
@@ -43,6 +56,9 @@ public class CommandeJpaEntity {
         element.rattacherA(this);
     }
 
+    public UUID getFlotteId() { return flotteId; }
+    public Instant getSubmittedAt() { return submittedAt; }
+    public Instant getAcceptedAt() { return acceptedAt; }
     public UUID getId() { return id; }
     public String getClientId() { return clientId; }
     public String getCleIdempotence() { return cleIdempotence; }

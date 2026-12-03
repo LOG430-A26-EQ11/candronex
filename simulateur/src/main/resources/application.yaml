@@ -1,0 +1,69 @@
+spring:
+  application:
+    name: candronex-open5gs-slices
+  main:
+    banner-mode: off
+  ai:
+    mcp:
+      server:
+        enabled: false           # activé par le profil mcp (Streamable HTTP)
+
+# ---------------------------------------------------------------------------
+# Drones, slices et ligne de commande
+# ---------------------------------------------------------------------------
+candronex:
+  # Ligne de commande (sans profil) : une opération par lancement, sous le nom de l'outil MCP.
+  # drones_register, slices_add, ueransim_start_drone, slices_list_active, events_list_recent,
+  # ueransim_replace_sessions, ueransim_release_drone, slices_remove, drones_unregister,
+  # drones_list (défaut), drones_get, slices_get, slices_list_catalog
+  action: ${CANDRONEX_ACTION:drones_list}
+  imsi: ${CANDRONEX_IMSI:}                # drone visé
+  slice: ${CANDRONEX_SLICE:}              # spécification de slice : nom ou DNN
+  state: ${CANDRONEX_STATE:}              # active ou inactive (ueransim_replace_sessions, slices_list_active)
+
+  # Drones enregistrés (identité seulement), hors du jar. Relue à chaque modification du fichier.
+  drones-file: ${CANDRONEX_DRONES_FILE:config/drones.yaml}
+  # Catalogue des slices et slices configurées de chaque drone. Vide : slices.yaml à côté de drones.yaml.
+  slices-file: ${CANDRONEX_SLICES_FILE:}
+
+# ---------------------------------------------------------------------------
+# WebUI Open5GS déjà déployée (docker/open5gs)
+#   docker : http://localhost:9999   compte de démo admin / 1423
+# ---------------------------------------------------------------------------
+open5gs:
+  base-url: ${OPEN5GS_URL:http://localhost:9999}
+  username: ${OPEN5GS_USER:admin}
+  password: ${OPEN5GS_PASSWORD:1423}
+  plmn-id: ${OPEN5GS_PLMN:20893}          # MCC 208 + MNC 93, le même préfixe que l'IMSI du drone
+
+# ---------------------------------------------------------------------------
+# Activation. Par défaut le gNB et l'UE tournent dans un conteneur
+# du réseau Docker d'Open5GS (UERANSIM_NETWORK). L'image est construite au
+# premier lancement à partir de docker/ueransim/Dockerfile.
+# launch=local exécute les binaires de UERANSIM_HOME sur la machine.
+# ---------------------------------------------------------------------------
+ueransim:
+  launch: ${UERANSIM_LAUNCH:docker}       # docker | local
+  image: candronex-ueransim:local
+  network: ${UERANSIM_NETWORK:}
+  container: candronex-ueransim
+  context: docker/ueransim
+  amf-name: ${UERANSIM_AMF_NAME:amf}
+  home: ${UERANSIM_HOME:}
+  amf-ip: ${UERANSIM_AMF_IP:127.0.0.1}
+  amf-port: ${UERANSIM_AMF_PORT:38412}
+  gnb-ip: ${UERANSIM_GNB_IP:127.0.0.1}
+  tac: 1
+  timeout: 60s
+  release-on-shutdown: ${UERANSIM_RELEASE_ON_SHUTDOWN:true}   # serveur : éteindre ses drones à l'arrêt
+
+# ---------------------------------------------------------------------------
+# Sonde de sessions (docker/events) : lue par l'outil MCP events_list_recent
+# ---------------------------------------------------------------------------
+probe:
+  url: ${CANDRONEX_PROBE_URL:http://localhost:8095}
+
+logging:
+  level:
+    root: WARN
+    com.candronex: INFO

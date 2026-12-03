@@ -3,7 +3,6 @@ package ca.ets.log430.candronex.slice.adapter.in.kafka;
 
 import ca.ets.log430.candronex.slice.application.ActivationService;
 import ca.ets.log430.candronex.slice.application.DemanderActivationCommand;
-import ca.ets.log430.candronex.slice.application.ResultatDemande;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.datatype.jsr310.JavaTimeModule;
@@ -38,9 +37,6 @@ class CommandeAccepteeConsumerTest {
                 activationService, json
         );
 
-        when(activationService.demander(any()))
-                .thenReturn(new ResultatDemande(null, true));
-
         String message = """
                 {
                   "commandeId": "11111111-1111-1111-1111-111111111111",
@@ -71,7 +67,7 @@ class CommandeAccepteeConsumerTest {
                 ArgumentCaptor.forClass(DemanderActivationCommand.class);
 
         verify(activationService, times(1))
-                .demander(captor.capture());
+                .traiterDepuisKafka(captor.capture());
 
         DemanderActivationCommand demande = captor.getValue();
 
@@ -97,9 +93,6 @@ class CommandeAccepteeConsumerTest {
         var consumer = new CommandeAccepteeConsumer(
                 activationService, json
         );
-
-        when(activationService.demander(any()))
-                .thenReturn(new ResultatDemande(null, true));
 
         String message = """
             {
@@ -139,7 +132,7 @@ class CommandeAccepteeConsumerTest {
                 ArgumentCaptor.forClass(DemanderActivationCommand.class);
 
         verify(activationService, times(2))
-                .demander(captor.capture());
+                .traiterDepuisKafka(captor.capture());
 
         assertThat(captor.getAllValues())
                 .extracting(DemanderActivationCommand::droneId)
@@ -204,8 +197,7 @@ class CommandeAccepteeConsumerTest {
             """;
 
         // Simulation d'une panne technique
-        when(activationService.demander(any()))
-                .thenThrow(new IllegalStateException("Base indisponible"));
+        doThrow(new IllegalStateException("Base indisponible")).when(activationService).traiterDepuisKafka(any());
 
         // Le Consumer ne doit pas masquer la panne
         assertThatThrownBy(() -> consumer.recevoir(message))
@@ -213,7 +205,7 @@ class CommandeAccepteeConsumerTest {
                 .hasMessage("Base indisponible");
 
         verify(activationService, times(1))
-                .demander(any());
+                .traiterDepuisKafka(any());
     }
 
 

@@ -21,7 +21,7 @@ public class SuiviFlotteJdbcRepository {
         return jdbc.query("""
                 SELECT o.etat_ordre, o.version_projection, o.mis_a_jour_le, o.total_elements,
                        s.drone_id, s.type_service, s.etat_configuration,
-                       s.etat_connectivite, s.erreur
+                       s.etat_connectivite, s.erreur, o.accepted_at, s.configured_at, s.completed_at
                 FROM suivi_ordre_flotte o
                 LEFT JOIN suivi_service_drone s ON s.ordre_id = o.ordre_id
                 WHERE o.client_id = ? AND o.flotte_id = ? AND o.ordre_id = ?
@@ -35,8 +35,15 @@ public class SuiviFlotteJdbcRepository {
                 ligne.getString("type_service"),
                 ligne.getString("etat_configuration"),
                 ligne.getString("etat_connectivite"),
-                ligne.getString("erreur")
+                ligne.getString("erreur"),
+                instant(ligne.getObject("accepted_at", OffsetDateTime.class)),
+                instant(ligne.getObject("configured_at", OffsetDateTime.class)),
+                instant(ligne.getObject("completed_at", OffsetDateTime.class))
         ), clientId.valeur(), flotteId, ordreId);
+    }
+
+    private static Instant instant(OffsetDateTime date) {
+        return date == null ? null : date.toInstant();
     }
 
     public record LigneSuivi(
@@ -48,5 +55,12 @@ public class SuiviFlotteJdbcRepository {
             String typeService,
             String etatConfiguration,
             String etatConnectivite,
-            String erreur) {}
+            String erreur, Instant acceptedAt, Instant configuredAt, Instant completedAt) {
+        public LigneSuivi(String etatOrdre, long versionProjection, int totalElements, Instant misAJourLe,
+                          String droneId, String typeService, String etatConfiguration, String etatConnectivite,
+                          String erreur) {
+            this(etatOrdre, versionProjection, totalElements, misAJourLe, droneId, typeService,
+                    etatConfiguration, etatConnectivite, erreur, null, null, null);
+        }
+    }
 }

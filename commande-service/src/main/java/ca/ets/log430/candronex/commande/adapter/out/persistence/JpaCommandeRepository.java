@@ -54,7 +54,7 @@ public class JpaCommandeRepository implements CommandeRepository {
      */
     @Override
     public Commande enregistrerSiAbsent(Commande commande) {
-        return enregistrerSiAbsent(commande, null);
+        return enregistrerSiAbsent(commande, commande.flotteId());
     }
 
     @Override
@@ -77,7 +77,7 @@ public class JpaCommandeRepository implements CommandeRepository {
                         try {
                             return new CommandeOutboxWriter.MessageOutbox(
                                     "CommandeAcceptee",
-                                    JSON.writeValueAsString(evenement),
+                                    enveloppe(evenement),
                                     kafkaKeyParService
                                             ? UUID.nameUUIDFromBytes(
                                                     (element.droneId() + "|" + element.typeService())
@@ -115,6 +115,18 @@ public class JpaCommandeRepository implements CommandeRepository {
                     commande.cleIdempotence()
             ).orElseThrow(() -> e);
         }
+    }
+
+    private static String enveloppe(CommandeAccepteePayload e) throws JsonProcessingException {
+        com.fasterxml.jackson.databind.node.ObjectNode json = JSON.valueToTree(e);
+        json.put("eventId", UUID.randomUUID().toString());
+        json.put("eventType", "CommandeAcceptee");
+        json.put("schemaVersion", 1);
+        json.put("traceId", org.slf4j.MDC.get("traceId"));
+        json.put("occurredAt", e.acceptedAt().toString());
+        json.put("producer", "commande-service");
+        json.put("correlationId", e.commandeId().toString());
+        return JSON.writeValueAsString(json);
     }
 
     @Override

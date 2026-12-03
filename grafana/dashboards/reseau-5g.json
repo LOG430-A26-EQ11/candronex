@@ -1,0 +1,51 @@
+{
+  "uid": "candronex-reseau-5g",
+  "title": "Réseau 5G — garde-fou et adaptateur",
+  "description": "Appels de slice-service vers le réseau (mock ou Open5GS) : latence, issues, attente et places occupées. Sert à choisir RESEAU_CONCURRENCE_MAX.",
+  "tags": ["candronex", "reseau", "saturation"],
+  "timezone": "browser",
+  "schemaVersion": 39,
+  "refresh": "5s",
+  "time": { "from": "now-15m", "to": "now" },
+  "panels": [
+    {
+      "id": 1, "type": "timeseries", "title": "Latence de l'appel réseau (P50 / P95 / P99)",
+      "gridPos": { "x": 0, "y": 0, "w": 12, "h": 8 },
+      "datasource": { "type": "prometheus", "uid": "prometheus" },
+      "fieldConfig": { "defaults": { "unit": "s" }, "overrides": [] },
+      "targets": [
+        { "refId": "A", "legendFormat": "P50", "expr": "histogram_quantile(0.50, sum by (le) (rate(candronex_reseau_provisionnement_seconds_bucket[1m])))" },
+        { "refId": "B", "legendFormat": "P95", "expr": "histogram_quantile(0.95, sum by (le) (rate(candronex_reseau_provisionnement_seconds_bucket[1m])))" },
+        { "refId": "C", "legendFormat": "P99", "expr": "histogram_quantile(0.99, sum by (le) (rate(candronex_reseau_provisionnement_seconds_bucket[1m])))" }
+      ]
+    },
+    {
+      "id": 2, "type": "timeseries", "title": "Attente avant l'appel (verrou du drone + place libre), P95",
+      "gridPos": { "x": 12, "y": 0, "w": 12, "h": 8 },
+      "datasource": { "type": "prometheus", "uid": "prometheus" },
+      "fieldConfig": { "defaults": { "unit": "s" }, "overrides": [] },
+      "targets": [
+        { "refId": "A", "legendFormat": "P95 attente", "expr": "histogram_quantile(0.95, sum by (le) (rate(candronex_reseau_attente_seconds_bucket[1m])))" }
+      ]
+    },
+    {
+      "id": 3, "type": "timeseries", "title": "Saturation : places occupées, appels en attente, limite N",
+      "gridPos": { "x": 0, "y": 8, "w": 12, "h": 8 },
+      "datasource": { "type": "prometheus", "uid": "prometheus" },
+      "targets": [
+        { "refId": "A", "legendFormat": "en cours", "expr": "candronex_reseau_appels_en_cours" },
+        { "refId": "B", "legendFormat": "en attente", "expr": "candronex_reseau_appels_en_attente" },
+        { "refId": "C", "legendFormat": "limite N", "expr": "candronex_reseau_concurrence_max" }
+      ]
+    },
+    {
+      "id": 4, "type": "timeseries", "title": "Appels réseau par issue (par seconde)",
+      "gridPos": { "x": 12, "y": 8, "w": 12, "h": 8 },
+      "datasource": { "type": "prometheus", "uid": "prometheus" },
+      "fieldConfig": { "defaults": { "unit": "reqps" }, "overrides": [] },
+      "targets": [
+        { "refId": "A", "legendFormat": "{{issue}}", "expr": "sum by (issue) (rate(candronex_reseau_provisionnement_seconds_count[1m]))" }
+      ]
+    }
+  ]
+}

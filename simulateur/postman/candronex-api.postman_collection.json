@@ -1,0 +1,865 @@
+{
+  "info": {
+    "name": "CanDroneX — API drones et slices",
+    "description": "API REST du service unique DroneOperations : exactement les opérations des outils MCP, à la manière des Open APIs du TM Forum : collections au singulier, POST pour créer, PATCH (application/merge-patch+json, un seul changement par requête) pour modifier, DELETE pour supprimer. Pas de PUT.\n\nDémarrer avec le profil api :\n\nmvn -q -DskipTests spring-boot:run -Dspring-boot.run.profiles=api\n\n| # | Outil MCP | REST |\n|---|---|---|\n| 1 | drones_register | POST /drone |\n| 2 | slices_add | POST /slice |\n| 3 | ueransim_start_drone | PATCH /drone/{imsi} {\"power\":\"on\"} |\n| 4 | slices_list_active | GET /slice?state=active |\n| 5 | events_list_recent | GET /event |\n| 6 | ueransim_replace_sessions | PATCH /slice/{id} {\"state\":\"active|inactive\"} |\n| 7 | ueransim_release_drone | PATCH /drone/{imsi} {\"power\":\"off\"} |\n| 8 | slices_remove | DELETE /slice/{id} |\n| 9 | drones_unregister | DELETE /drone/{imsi} |\n| — | drones_list, drones_get | GET /drone, GET /drone/{imsi} |\n| — | slices_get | GET /slice/{id} |\n| — | slices_list_catalog | GET /sliceSpecification |\n\nLe dossier Cycle de vie s'exécute dans l'ordre, sur un drone neuf. Le dossier Erreurs attendues suppose que existingImsi est un drone enregistré qui a la slice spec1.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    {
+      "key": "baseUrl",
+      "value": "http://127.0.0.1:8091"
+    },
+    {
+      "key": "droneImsi",
+      "value": "208930000000150",
+      "description": "Drone neuf pour le cycle de vie"
+    },
+    {
+      "key": "existingImsi",
+      "value": "208930000000101",
+      "description": "Drone déjà enregistré, avec la slice spec1"
+    },
+    {
+      "key": "spareImsi",
+      "value": "208930000000151",
+      "description": "Drone temporaire des erreurs attendues"
+    },
+    {
+      "key": "spec1",
+      "value": "commande-controle"
+    },
+    {
+      "key": "spec2",
+      "value": "imagerie"
+    },
+    {
+      "key": "waitMs",
+      "value": "5000",
+      "description": "Attente avant l'étape 4 (attache du drone)"
+    },
+    {
+      "key": "sliceId1",
+      "value": ""
+    },
+    {
+      "key": "sliceId2",
+      "value": ""
+    }
+  ],
+  "item": [
+    {
+      "name": "Lecture",
+      "description": "Ne modifie rien. Les collections sont des tableaux ; X-Total-Count donne le total.",
+      "item": [
+        {
+          "name": "Lister les drones",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/drone?offset=0&limit=20",
+            "description": "Drones enregistrés, avec la référence de leurs slices. power n'est donné que sur GET /drone/{imsi}."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('drones', function () {",
+                  "    pm.response.to.have.status(200);",
+                  "    const body = pm.response.json();",
+                  "    pm.expect(body).to.be.an('array');",
+                  "    pm.expect(pm.response.headers.get('X-Total-Count')).to.exist;",
+                  "    body.forEach(d => { pm.expect(d).to.not.have.property('k'); pm.expect(d).to.not.have.property('opc'); });",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Lire un drone",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/drone/{{existingImsi}}",
+            "description": "Un drone, avec power (on/off) lu dans le simulateur."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('drone', function () {",
+                  "    pm.response.to.have.status(200);",
+                  "    const body = pm.response.json();",
+                  "    pm.expect(body['@type']).to.eql('Drone');",
+                  "    pm.expect(body.power).to.be.oneOf(['on', 'off', 'unknown']);",
+                  "    pm.expect(body.slice).to.be.an('array');",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Lister le catalogue",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/sliceSpecification",
+            "description": "Slices que l'on peut créer pour un drone (config/slices.yaml)."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('catalogue', function () {",
+                  "    pm.response.to.have.status(200);",
+                  "    const names = pm.response.json().map(s => s.name);",
+                  "    pm.expect(names).to.include(pm.collectionVariables.get('spec1'));",
+                  "    pm.expect(names).to.include(pm.collectionVariables.get('spec2'));",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Lister les slices actives de la flotte",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/slice?state=active",
+            "description": "Une slice est active quand sa session PDU est ouverte, avec une adresse."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('slices actives', function () {",
+                  "    pm.response.to.have.status(200);",
+                  "    pm.response.json().forEach(s => { pm.expect(s.state).to.eql('active'); pm.expect(s.address).to.be.a('string'); });",
+                  "});"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "Cycle de vie (dans l'ordre)",
+      "description": "Les neuf étapes de la liste MCP, sur un drone neuf ({{droneImsi}}). À exécuter dans l'ordre (Run folder). Il faut le cœur Open5GS et UERANSIM démarrés ; l'étape 5 demande aussi la sonde de sessions (docker/events).",
+      "item": [
+        {
+          "name": "1. Enregistrer le drone (drones_register)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/drone",
+            "description": "Identité seulement, aucune slice. Rien n'est écrit dans Open5GS.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"imsi\": \"{{droneImsi}}\"\n}"
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('enregistré', function () {",
+                  "    pm.response.to.have.status(201);",
+                  "    pm.expect(pm.response.headers.get('Location')).to.eql('/drone/' + pm.collectionVariables.get('droneImsi'));",
+                  "    const body = pm.response.json();",
+                  "    pm.expect(body.slice).to.eql([]);",
+                  "    pm.expect(body.power).to.eql('off');",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "2a. Créer la slice C2 (slices_add)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/slice",
+            "description": "Une spécification du catalogue affectée au drone. L'abonnement Open5GS est créé.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"drone\": \"{{droneImsi}}\",\n  \"sliceSpecification\": \"{{spec1}}\"\n}"
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('slice créée', function () {",
+                  "    pm.response.to.have.status(201);",
+                  "    const body = pm.response.json();",
+                  "    pm.expect(body.state).to.eql('inactive');",
+                  "    pm.collectionVariables.set('sliceId1', body.id);",
+                  "    pm.expect(pm.response.headers.get('Location')).to.eql('/slice/' + body.id);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "2b. Créer la slice imagerie (slices_add)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/slice",
+            "description": "Une slice à la fois : l'abonnement Open5GS est réécrit avec les deux slices.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"drone\": \"{{droneImsi}}\",\n  \"sliceSpecification\": \"{{spec2}}\"\n}"
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('slice créée', function () {",
+                  "    pm.response.to.have.status(201);",
+                  "    pm.collectionVariables.set('sliceId2', pm.response.json().id);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "3. START (ueransim_start_drone)",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/merge-patch+json"
+              }
+            ],
+            "url": "{{baseUrl}}/drone/{{droneImsi}}",
+            "description": "Le drone s'allume puis ouvre lui-même ses sessions : 202. Le résultat se lit aux étapes 4 et 5.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"power\": \"on\"\n}"
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('allumage accepté', function () {",
+                  "    pm.expect(pm.response.code).to.be.oneOf([202, 200]);",
+                  "    pm.expect(pm.response.json().power).to.eql('on');",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "4. Slices actives du drone (slices_list_active)",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/slice?state=active&drone={{droneImsi}}",
+            "description": "Les sessions ouvertes par le drone, lues dans le simulateur."
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "// Laisse au drone le temps de s'enregistrer et d'ouvrir ses sessions.",
+                  "setTimeout(function () {}, Number(pm.collectionVariables.get('waitMs') || 0));"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('deux slices actives', function () {",
+                  "    pm.response.to.have.status(200);",
+                  "    const body = pm.response.json();",
+                  "    pm.expect(body.map(s => s.sliceSpecification)).to.have.members([pm.collectionVariables.get('spec1'), pm.collectionVariables.get('spec2')]);",
+                  "    body.forEach(s => pm.expect(s.address).to.be.a('string'));",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "4b. Lire une slice (slices_get)",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/slice/{{sliceId1}}",
+            "description": "La slice C2 du drone, avec son état et son adresse."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('slice', function () {",
+                  "    pm.response.to.have.status(200);",
+                  "    const body = pm.response.json();",
+                  "    pm.expect(body.id).to.eql(pm.collectionVariables.get('sliceId1'));",
+                  "    pm.expect(body['@type']).to.eql('Slice');",
+                  "    pm.expect(body.state).to.eql('active');",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "5. Événements (events_list_recent)",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/event?drone={{droneImsi}}&limit=10",
+            "description": "Ce que le réseau a constaté (sonde du SMF), du plus récent au plus ancien. 503 si la sonde n'est pas démarrée."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('événements', function () {",
+                  "    pm.response.to.have.status(200);",
+                  "    const events = pm.response.json().map(e => e.event);",
+                  "    pm.expect(events).to.include('PDU_SES_EST');",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "6a. Fermer la session imagerie à chaud (ueransim_replace_sessions)",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/merge-patch+json"
+              }
+            ],
+            "url": "{{baseUrl}}/slice/{{sliceId2}}",
+            "description": "Les autres sessions restent ouvertes. La fermeture est demandée au drone : 202.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"state\": \"inactive\"\n}"
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('fermeture acceptée', function () {",
+                  "    pm.response.to.have.status(202);",
+                  "    pm.expect(pm.response.json().state).to.eql('inactive');",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "6b. Rouvrir la session imagerie",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/merge-patch+json"
+              }
+            ],
+            "url": "{{baseUrl}}/slice/{{sliceId2}}",
+            "description": "L'ouverture attend la confirmation du réseau : 200 avec l'adresse.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"state\": \"active\"\n}"
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('session ouverte', function () {",
+                  "    pm.response.to.have.status(200);",
+                  "    const body = pm.response.json();",
+                  "    pm.expect(body.state).to.eql('active');",
+                  "    pm.expect(body.address).to.be.a('string');",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "7. STOP (ueransim_release_drone)",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/merge-patch+json"
+              }
+            ],
+            "url": "{{baseUrl}}/drone/{{droneImsi}}",
+            "description": "Le drone se désenregistre : le réseau ferme ses sessions.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"power\": \"off\"\n}"
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('arrêt accepté', function () {",
+                  "    pm.expect(pm.response.code).to.be.oneOf([202, 200]);",
+                  "    pm.expect(pm.response.json().power).to.eql('off');",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "8a. Supprimer la slice imagerie (slices_remove)",
+          "request": {
+            "method": "DELETE",
+            "header": [],
+            "url": "{{baseUrl}}/slice/{{sliceId2}}",
+            "description": "L'abonnement Open5GS est réécrit sans elle. Refusé (409) si sa session est encore ouverte."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('supprimée', function () {",
+                  "    pm.response.to.have.status(204);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "8b. Supprimer la slice C2 (slices_remove)",
+          "request": {
+            "method": "DELETE",
+            "header": [],
+            "url": "{{baseUrl}}/slice/{{sliceId1}}",
+            "description": "Dernière slice : l'abonné disparaît d'Open5GS, le drone reste enregistré."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('supprimée', function () {",
+                  "    pm.response.to.have.status(204);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "9. Désenregistrer le drone (drones_unregister)",
+          "request": {
+            "method": "DELETE",
+            "header": [],
+            "url": "{{baseUrl}}/drone/{{droneImsi}}",
+            "description": "Possible seulement sans slice."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('désenregistré', function () {",
+                  "    pm.response.to.have.status(204);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "Erreurs attendues",
+      "description": "Chaque requête vérifie un refus. Le corps est toujours {\"error\": \"…\"}.",
+      "item": [
+        {
+          "name": "Drone déjà enregistré",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/drone",
+            "description": "409.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"imsi\": \"{{existingImsi}}\"\n}"
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('409', function () {",
+                  "    pm.response.to.have.status(409);",
+                  "    pm.expect(pm.response.json()).to.have.property('error');",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Drone inconnu",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/drone/208930000000999",
+            "description": "404."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('404', function () {",
+                  "    pm.response.to.have.status(404);",
+                  "    pm.expect(pm.response.json()).to.have.property('error');",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Slice hors catalogue",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/slice",
+            "description": "400 : seule une spécification du catalogue est acceptée.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"drone\": \"{{existingImsi}}\",\n  \"sliceSpecification\": \"video-4k\"\n}"
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('400', function () {",
+                  "    pm.response.to.have.status(400);",
+                  "    pm.expect(pm.response.json()).to.have.property('error');",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Slice déjà créée",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/slice",
+            "description": "409 : une spécification par drone.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"drone\": \"{{existingImsi}}\",\n  \"sliceSpecification\": \"{{spec1}}\"\n}"
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('409', function () {",
+                  "    pm.response.to.have.status(409);",
+                  "    pm.expect(pm.response.json()).to.have.property('error');",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "PATCH sans merge-patch",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/drone/{{existingImsi}}",
+            "description": "415 : Content-Type doit être application/merge-patch+json.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"power\": \"on\"\n}"
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('415', function () {",
+                  "    pm.response.to.have.status(415);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "PATCH avec deux changements",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/merge-patch+json"
+              }
+            ],
+            "url": "{{baseUrl}}/drone/{{existingImsi}}",
+            "description": "400 : un seul changement par requête, et seul power est modifiable sur un drone.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"power\": \"on\",\n  \"msisdn\": \"0900000999\"\n}"
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('400', function () {",
+                  "    pm.response.to.have.status(400);",
+                  "    pm.expect(pm.response.json()).to.have.property('error');",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Désenregistrer un drone qui a des slices",
+          "request": {
+            "method": "DELETE",
+            "header": [],
+            "url": "{{baseUrl}}/drone/{{existingImsi}}",
+            "description": "409 : supprimer ses slices d'abord."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('409', function () {",
+                  "    pm.response.to.have.status(409);",
+                  "    pm.expect(pm.response.json()).to.have.property('error');",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Préparer : drone sans slice",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/drone",
+            "description": "Drone temporaire pour la requête suivante.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"imsi\": \"{{spareImsi}}\"\n}"
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('201', function () {",
+                  "    pm.response.to.have.status(201);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Allumer un drone sans slice",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/merge-patch+json"
+              }
+            ],
+            "url": "{{baseUrl}}/drone/{{spareImsi}}",
+            "description": "409 : l'AMF refuserait un drone sans slice.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"power\": \"on\"\n}"
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('409', function () {",
+                  "    pm.response.to.have.status(409);",
+                  "    pm.expect(pm.response.json()).to.have.property('error');",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Nettoyer : drone sans slice",
+          "request": {
+            "method": "DELETE",
+            "header": [],
+            "url": "{{baseUrl}}/drone/{{spareImsi}}",
+            "description": "Retire le drone temporaire."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('204', function () {",
+                  "    pm.response.to.have.status(204);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Slice inconnue",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/slice/00000000-0000-0000-0000-000000000000",
+            "description": "404."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('404', function () {",
+                  "    pm.response.to.have.status(404);",
+                  "    pm.expect(pm.response.json()).to.have.property('error');",
+                  "});"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

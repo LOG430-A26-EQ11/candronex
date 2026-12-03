@@ -11,6 +11,9 @@ public record SuiviFlotteResponse(
         String etatOrdre,
         long versionProjection,
         Instant misAJourLe,
+        Instant acceptedAt,
+        Instant firstConfiguredAt,
+        Instant completedAt,
         Map<String, Long> compteursConfiguration,
         double progressionConfigurationPourcent,
         long nombreDronesConnectes,
@@ -30,5 +33,7 @@ public record SuiviFlotteResponse(
             String typeService,
             String etatConfiguration,
             String etatConnectivite,
-            String erreur) {}
+            String erreur,
+            Instant configuredAt,
+            Instant completedAt) {}
 }

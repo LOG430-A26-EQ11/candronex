@@ -101,3 +101,35 @@ keycloak/                  realm importé au démarrage
 openapi/                   contrats OpenAPI
 k6/                        test de charge et requête SQL du P95
 ```
+
+## Saga de configuration de flotte
+
+En mode Kafka, UC-17 retourne 202 et une URL de consultation. Les routes POST
+`/api/commande-service/v1/commande/{commandeId}/reprise` et
+`/api/commande-service/v1/commande/{commandeId}/annulation` exigent
+`Idempotency-Key`. Le corps peut contenir `elementIds`. Une liste vide ou
+absente sélectionne la commande entière. Un motif est obligatoire pour
+l'annulation. Le suivi de flotte accepte le paramètre `configuration`
+pour filtrer le détail en conservant les compteurs de la flotte entière.
+
+Kafka livre au moins une fois. Les consommateurs dédupliquent par identité
+d'événement ou d'élément, et les projections rejettent les révisions anciennes.
+Les schémas et le document AsyncAPI se trouvent dans `contracts/saga`.
+
+### Migrations Flyway
+
+Le chemin par défaut `classpath:db/migration` convient aux bases neuves et
+aux bases migrées depuis la version REST de `main`. Les volumes créés sous
+`7509ca5` ont des numéros Flyway déjà occupés par d'autres scripts. Pour
+chaque base de cette provenance, configurer la variable Compose correspondante
+avec `classpath:db/migration-saga-7509ca5` dans le fichier d'environnement local.
+
+- `CANDRONEX_COMMANDE_FLYWAY_LOCATIONS`
+- `CANDRONEX_SLICE_FLYWAY_LOCATIONS`
+- `CANDRONEX_FLOTTE_FLYWAY_LOCATIONS`
+
+On peut identifier la provenance en lisant `flyway_schema_history`.
+La base Commande de la Saga a `V3__outbox.sql`, la base Slice a
+`V2__activation_outbox.sql` et la base Flotte a `V3__projection_kafka.sql`.
+Le chemin historique conserve leurs scripts et ajoute les colonnes de `main`
+aux versions libres. Conserver le chemin choisi pour chaque base.

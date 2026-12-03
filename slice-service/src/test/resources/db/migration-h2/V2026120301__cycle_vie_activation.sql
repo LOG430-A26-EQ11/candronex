@@ -1,0 +1,15 @@
+ALTER TABLE service DROP CONSTRAINT ck_service_etat;
+ALTER TABLE service ADD CONSTRAINT ck_service_etat CHECK (etat IN ('EN_ATTENTE','EN_ACTIVATION','ACTIF','ECHEC','ECHEC_INDETERMINE','ANNULE','COMPENSE','ECHEC_COMPENSATION'));
+ALTER TABLE service ADD COLUMN revision_resultat BIGINT NOT NULL DEFAULT 0;
+CREATE TABLE inbox_activation (
+    event_id UUID NOT NULL,
+    element_id UUID NOT NULL,
+    traite_le TIMESTAMP WITH TIME ZONE NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    PRIMARY KEY (event_id, element_id)
+);
+CREATE TABLE mock_profil_reseau (
+    cle VARCHAR(64) PRIMARY KEY
+);
+
+ALTER TABLE service ADD COLUMN tentative INTEGER NOT NULL DEFAULT 0;
+UPDATE service SET tentative = 1 WHERE etat <> 'EN_ATTENTE';

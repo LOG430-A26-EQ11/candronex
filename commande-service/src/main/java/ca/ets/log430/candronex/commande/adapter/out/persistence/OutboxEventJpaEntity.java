@@ -38,7 +38,11 @@ public class OutboxEventJpaEntity {
     }
 
     public OutboxEventJpaEntity(UUID commandeId, String eventType, String payload, String kafkaKey) {
-        this.eventId = UUID.randomUUID();
+        this(commandeId, eventType, payload, kafkaKey, UUID.randomUUID());
+    }
+
+    public OutboxEventJpaEntity(UUID commandeId, String eventType, String payload, String kafkaKey, UUID eventId) {
+        this.eventId = eventId;
         this.commandeId = commandeId;
         this.eventType = eventType;
         this.payload = payload;

@@ -31,6 +31,9 @@ public class ActivationService {
     private final Executor arrierePlan;
     private final Clock horloge;
 
+    @org.springframework.beans.factory.annotation.Autowired
+    private CycleVieActivationService cycle;
+
     public ActivationService(ServiceRepository inventaire, IdentiteReseauPort identiteReseau,
                              NetworkProvisioningPort reseau,
                              @Qualifier("executeurActivation") Executor arrierePlan, Clock horloge) {
@@ -110,8 +113,8 @@ public class ActivationService {
             // Étapes 6-7 : traduire la réponse du réseau en transition d'état
             switch (resultat.issue()) {
                 case SUCCES -> service.confirmerActivation(horloge.instant());
-                case ECHEC -> service.echouer(resultat.cause());
-                case INDETERMINE -> service.marquerIndetermine(resultat.cause());
+                case ECHEC -> service.echouer(resultat.cause(), horloge.instant());
+                case INDETERMINE -> service.marquerIndetermine(resultat.cause(), horloge.instant());
             }
             sauvegarderResultat(service, dejaPrisEnCharge);
             log.info("[application] résultat de l'activation serviceId={} etat={} delai={} cause={}",
@@ -159,8 +162,13 @@ public class ActivationService {
                         )
                 ));
 
+        if (!service.appartientA(new ClientId(demande.clientId()))
+                || !service.droneId().valeur().equals(demande.droneId())
+                || !service.typeService().equals(demande.typeService())) {
+            throw new IllegalArgumentException("Contexte de commande incohérent");
+        }
         switch (service.etat()) {
-            case ACTIF, ECHEC, ECHEC_INDETERMINE -> {
+            case ACTIF, ECHEC, ECHEC_INDETERMINE, ANNULE, COMPENSE, ECHEC_COMPENSATION -> {
                 log.info("[Kafka] élément déjà traité elementId={} etat={}",
                         demande.elementId(), service.etat());
                 return;
@@ -181,55 +189,24 @@ public class ActivationService {
                 }
 
                 // Kafka attend la fin de l'activation
-                activerAvecPropagation(service.id(), true);
+                if (cycle == null) {
+                    activerAvecPropagation(service.id(), true);
+                } else {
+                    cycle.terminerActivationInitiale(service.id(), () -> activerAvecPropagation(service.id(), true));
+                }
             }
         }
     }
     public void reconcilierApresCrash(ServiceId id) {
-
-        Service service = inventaire.trouver(id)
-                .orElseThrow(() -> new ServiceIntrouvableException(id));
-
-        if (service.etat() != EtatService.EN_ACTIVATION) {
-            throw new IllegalStateException(
-                    "Le service n'est pas en activation"
-            );
-        }
-
-        var abonne = identiteReseau.resoudre(
-                service.clientId(),
-                service.droneId()
-        ).orElseThrow(() -> new IllegalStateException(
-                "Identité réseau introuvable : réconciliation impossible"
-        ));
-
-        var etatReseau = reseau.verifier(
-                abonne,
-                service.configuration()
-        );
-
-        switch (etatReseau) {
-
-            case APPLIQUEE -> {
-                service.confirmerActivation(horloge.instant());
-                inventaire.sauvegarderAvecResultat(service);
-            }
-
-            case ABSENTE -> throw new IllegalStateException(
-                    "Configuration absente : reprise contrôlée nécessaire"
-            );
-
-            case INDETERMINEE -> throw new IllegalStateException(
-                    "État réseau inconnu : réconciliation nécessaire"
-            );
-        }
+        cycle.recuperer(id);
     }
+
     private void terminerEnEchec(
             Service service,
             String cause,
             boolean depuisKafka) {
 
-        service.echouer(cause);
+        service.echouer(cause, horloge.instant());
         sauvegarderResultat(service, depuisKafka);
 
         log.warn(

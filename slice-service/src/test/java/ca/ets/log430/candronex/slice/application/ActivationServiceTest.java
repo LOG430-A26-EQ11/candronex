@@ -303,11 +303,12 @@ class ActivationServiceTest {
             }
         };
 
-        ActivationService apresCrash = new ActivationService(
-                inventaire, drones, reseauApresCrash, Runnable::run, clock
-        );
-
-        apresCrash.reconcilierApresCrash(serviceBloque.id());
+        var cycle = org.mockito.Mockito.mock(CycleVieActivationRepository.class);
+        org.mockito.Mockito.when(cycle.verrouiller(serviceBloque.id())).thenReturn(serviceBloque);
+        org.mockito.Mockito.when(cycle.activationExpiree(
+                org.mockito.ArgumentMatchers.eq(serviceBloque.id()), org.mockito.ArgumentMatchers.any())).thenReturn(true);
+        new CycleVieActivationService(inventaire, cycle, drones, reseauApresCrash, clock, 120000)
+                .recuperer(serviceBloque.id());
 
         Service resultat = inventaire.trouver(serviceBloque.id()).orElseThrow();
 

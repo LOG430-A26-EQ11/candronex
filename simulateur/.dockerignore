@@ -1,0 +1,6 @@
+.git
+target
+config
+*.md
+.idea
+.cursor

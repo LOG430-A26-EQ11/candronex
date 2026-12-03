@@ -1,0 +1,16 @@
+# Banc UC-17 : surcharge de docker-compose.yml, utilisée par banc-uc17.py avec le projet « candronex-banc ».
+# Projet séparé = conteneurs et volumes séparés : le banc peut être remis à zéro sans toucher aux données de dev.
+# Aucun port publié (k6 tourne dans le réseau Docker) et pas de cœur 5G : le banc utilise toujours le mock.
+services:
+  keycloak:
+    ports: !reset []
+  api-gateway:
+    ports: !reset []
+  jaeger:
+    ports: !reset []
+  prometheus:
+    ports: !reset []
+  slice-service:
+    networks: !override [public, donnees-slice, observabilite]
+    environment:
+      NETWORK_ADAPTER: mock

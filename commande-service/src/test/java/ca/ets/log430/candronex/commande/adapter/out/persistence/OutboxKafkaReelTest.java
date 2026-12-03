@@ -67,9 +67,10 @@ class OutboxKafkaReelTest {
         );
 
         // enregistrer commande + événement Outbox
+        long avant = outbox.count();
         repository.enregistrerSiAbsent(commande);
 
-        assertThat(outbox.count()).isEqualTo(1);
+        assertThat(outbox.count()).isEqualTo(avant + 1);
 
         // préparer le véritable producteur Kafka
         var configuration = Map.<String, Object>of(

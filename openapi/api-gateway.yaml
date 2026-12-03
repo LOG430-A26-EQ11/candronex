@@ -47,14 +47,19 @@ paths:
               required: [nom]
               properties:
                 nom: { type: string, minLength: 1, maxLength: 100 }
+                droneIds:
+                  type: array
+                  uniqueItems: true
+                  items: { type: string, pattern: "^[A-Za-z0-9-]{1,64}$" }
       responses:
         "201":
-          description: Flotte créée avec une liste de drones vide
+          description: Flotte créée avec la composition demandée ou une liste vide si droneIds est omis
           content:
             application/json:
               schema: { $ref: "#/components/schemas/Flotte" }
         "400": { $ref: "drone-service.yaml#/components/responses/RequeteInvalide" }
         "401": { $ref: "#/components/responses/RefusPasserelle" }
+        "404": { $ref: "#/components/responses/RessourceFlotteIntrouvable" }
 
   /api/drone-service/v1/flotte/{flotteId}:
     parameters:
@@ -92,6 +97,18 @@ paths:
         "404": { $ref: "#/components/responses/RessourceFlotteIntrouvable" }
         "503": { $ref: "commande-service.yaml#/components/responses/DependanceIndisponible" }
 
+    delete:
+      tags: [Flottes]
+      operationId: retirerDroneFlotte
+      summary: Retirer un drone de la composition d’une flotte (UC-16)
+      description: Le retrait préserve le drone enregistré et les éléments des ordres déjà acceptés.
+      responses:
+        "204":
+          description: Drone retiré ou déjà absent de la flotte
+        "400": { $ref: "drone-service.yaml#/components/responses/RequeteInvalide" }
+        "401": { $ref: "#/components/responses/RefusPasserelle" }
+        "404": { $ref: "#/components/responses/RessourceFlotteIntrouvable" }
+
   /api/drone-service/v1/flotte/{flotteId}/ordres/{ordreId}/suivi:
     parameters:
       - $ref: "#/components/parameters/FlotteId"
@@ -103,7 +120,10 @@ paths:
       tags: [Flottes]
       operationId: consulterSuiviFlotte
       summary: Consulter le suivi d’un ordre de flotte (UC-19)
-      description: Le filtre est appliqué avant la pagination. Les compteurs et la progression couvrent l’ordre entier.
+      description: |-
+        Le filtre est appliqué avant la pagination. Les compteurs et la progression couvrent l’ordre entier.
+        Pour un ordre REST sans projection locale, le suivi lit les états de configuration de l’ordre.
+        Dans ce cas, versionProjection vaut 0, misAJourLe indique l’heure de lecture et la connectivité est UNKNOWN.
       parameters:
         - name: page
           in: query
@@ -126,12 +146,17 @@ paths:
         "400": { $ref: "drone-service.yaml#/components/responses/RequeteInvalide" }
         "401": { $ref: "#/components/responses/RefusPasserelle" }
         "404": { $ref: "#/components/responses/RessourceFlotteIntrouvable" }
+        "503":
+          description: Le suivi REST de l’ordre est momentanément indisponible
+          content:
+            application/problem+json:
+              schema: { $ref: "drone-service.yaml#/components/schemas/ProblemDetails" }
 
   /api/commande-service/v1/commande/flotte:
     post:
       tags: [Commandes]
       operationId: passerOrdreFlotte
-      summary: Soumettre un ordre de flotte en REST synchrone (UC-17)
+      summary: Soumettre un ordre de flotte (UC-17)
       description: Crée un élément par combinaison de drone de la flotte et de service demandé.
       parameters:
         - name: Idempotency-Key
@@ -151,12 +176,24 @@ paths:
                   type: array
                   minItems: 1
                   items: { type: string, enum: [C2, IMAGERIE] }
+                submittedAt:
+                  type: string
+                  format: date-time
+                  description: Facultatif, heure d'envoi selon le client, conservée pour la mesure d'UC-17
       responses:
         "201":
           description: Ordre de flotte créé
           headers:
             Location:
               description: URL de la commande créée
+              schema: { type: string }
+          content:
+            application/json:
+              schema: { $ref: "commande-service.yaml#/components/schemas/CommandeResponse" }
+        "202":
+          description: Ordre enregistré et accepté pour traitement Kafka
+          headers:
+            Location:
               schema: { type: string }
           content:
             application/json:
@@ -297,6 +334,92 @@ paths:
         "500": { $ref: "commande-service.yaml#/components/responses/ErreurInterne" }
         "503": { $ref: "commande-service.yaml#/components/responses/DependanceIndisponible" }
 
+  /api/commande-service/v1/commande/{commandeId}/reprise:
+    post:
+      tags: [Commandes]
+      operationId: reprendreConfiguration
+      summary: Reprendre en lot les configurations en échec (UC-10)
+      parameters:
+        - name: commandeId
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+        - name: Idempotency-Key
+          in: header
+          required: true
+          schema: { type: string, maxLength: 100 }
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                elementIds:
+                  description: Liste vide ou absente pour sélectionner la commande entière
+                  type: array
+                  items: { type: string, format: uuid }
+      responses:
+        "202":
+          description: Demande de cycle de vie enregistrée
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [demandeId, elements, nouvelle]
+                properties:
+                  demandeId: { type: string, format: uuid }
+                  elements: { type: integer, minimum: 0 }
+                  nouvelle: { type: boolean }
+        "400": { $ref: "commande-service.yaml#/components/responses/RequeteInvalide" }
+        "401": { $ref: "#/components/responses/RefusPasserelle" }
+        "409": { $ref: "commande-service.yaml#/components/responses/CleReutilisee" }
+        "422": { $ref: "commande-service.yaml#/components/responses/RegleMetier" }
+
+  /api/commande-service/v1/commande/{commandeId}/annulation:
+    post:
+      tags: [Commandes]
+      operationId: annulerConfiguration
+      summary: Annuler les éléments et compenser le réseau (UC-15)
+      parameters:
+        - name: commandeId
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+        - name: Idempotency-Key
+          in: header
+          required: true
+          schema: { type: string, maxLength: 100 }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [motif]
+              properties:
+                elementIds:
+                  description: Liste vide ou absente pour sélectionner la commande entière
+                  type: array
+                  items: { type: string, format: uuid }
+                motif: { type: string, minLength: 1, maxLength: 200 }
+      responses:
+        "202":
+          description: Demande de cycle de vie enregistrée
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [demandeId, elements, nouvelle]
+                properties:
+                  demandeId: { type: string, format: uuid }
+                  elements: { type: integer, minimum: 0 }
+                  nouvelle: { type: boolean }
+        "400": { $ref: "commande-service.yaml#/components/responses/RequeteInvalide" }
+        "401": { $ref: "#/components/responses/RefusPasserelle" }
+        "409": { $ref: "commande-service.yaml#/components/responses/CleReutilisee" }
+        "422": { $ref: "commande-service.yaml#/components/responses/RegleMetier" }
+
   /api/commande-service/v1/commande/{commandeId}:
     get:
       tags: [Commandes]
@@ -360,10 +483,15 @@ components:
   schemas:
     Flotte:
       type: object
-      required: [id, nom, drones]
+      required: [id, nom, drones, versionComposition]
       properties:
         id: { type: string, format: uuid }
         nom: { type: string }
+        versionComposition:
+          type: integer
+          format: int64
+          minimum: 1
+          description: Version initiale 1, incrémentée à chaque changement de composition.
         drones:
           type: array
           items: { type: string }

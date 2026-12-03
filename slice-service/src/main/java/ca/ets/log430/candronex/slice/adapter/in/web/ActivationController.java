@@ -48,7 +48,7 @@ public class ActivationController {
                     + "Codes d'erreur : 400 REQUETE_INVALIDE, DRONE_ID_INVALIDE, SST_INVALIDE, DNN_INVALIDE, "
                     + "FIVEQI_INVALIDE, ARP_INVALIDE, AMBR_INVALIDE.")
     @ApiResponse(responseCode = "202", description = "Demande acceptée ; suivre l'état du service à l'URL Location",
-            headers = @Header(name = "Location", description = "URL du service"))
+            headers = @Header(name = "Location", description = "URL du service", schema = @io.swagger.v3.oas.annotations.media.Schema(type = "string")))
     @ApiResponse(responseCode = "200", description = "Rejeu : le service existait déjà pour cet élément")
     @ApiResponse(responseCode = "400", ref = ContratOpenApi.REPONSES + "RequeteInvalide")
     @ApiResponse(responseCode = "401", ref = ContratOpenApi.REPONSES + "NonAuthentifie")

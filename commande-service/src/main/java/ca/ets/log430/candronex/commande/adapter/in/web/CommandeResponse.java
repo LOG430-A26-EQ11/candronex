@@ -45,9 +45,9 @@ public record CommandeResponse(
     public record CaracteristiquesResponse(
             @Schema(description = "Slice/Service Type", example = "2") int sst,
             @Schema(description = "Slice Differentiator", example = "000001") String sd,
-            @Schema(description = "Data Network Name", example = "c2") String dnn,
-            @Schema(description = "Classe de qualité de service 5G", example = "7") int fiveQi,
-            @Schema(description = "Priorité d'allocation et de rétention", example = "2") int arp,
-            @Schema(description = "Débit agrégé maximal montant", example = "\"20 Mbps\"") String ambrMontant,
-            @Schema(description = "Débit agrégé maximal descendant", example = "\"20 Mbps\"") String ambrDescendant) {}
+            @Schema(description = "Data Network Name", example = "dronecmd") String dnn,
+            @Schema(description = "Classe de qualité de service 5G", example = "80") int fiveQi,
+            @Schema(description = "Priorité d'allocation et de rétention", example = "1") int arp,
+            @Schema(description = "Débit agrégé maximal montant", example = "\"10 Mbps\"") String ambrMontant,
+            @Schema(description = "Débit agrégé maximal descendant", example = "\"10 Mbps\"") String ambrDescendant) {}
 }

@@ -1,0 +1,9 @@
+nrf:
+  serving:
+    - plmn_id:
+        mcc: 208
+        mnc: 93
+  sbi:
+    server:
+      - address: 10.33.33.10
+        port: 7777

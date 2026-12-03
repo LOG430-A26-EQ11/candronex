@@ -1,0 +1,21 @@
+# gNB partagé de CanDroneX, lancé par le docker-compose.yaml racine (service gnb, 10.33.33.30).
+# Il annonce les slices du catalogue (config/slices.yaml). Ajouter une slice au catalogue demande
+# aussi de l'ajouter ici, comme dans docker/open5gs/config (AMF, NSSF, SMF, UPF), puis :
+#   docker compose up -d --force-recreate gnb
+mcc: '208'
+mnc: '93'
+nci: '0x000000010'
+idLength: 32
+tac: 1
+linkIp: 10.33.33.30
+ngapIp: 10.33.33.30
+gtpIp: 10.33.33.30
+amfConfigs:
+  - address: 10.33.33.20
+    port: 38412
+slices:
+  - sst: 2
+    sd: '000001'
+  - sst: 1
+    sd: '000002'
+ignoreStreamIds: true

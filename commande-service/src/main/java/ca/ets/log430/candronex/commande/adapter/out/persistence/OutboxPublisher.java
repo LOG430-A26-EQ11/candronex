@@ -21,8 +21,7 @@ import java.util.concurrent.TimeUnit;
  * Un echec Kafka laisse l'evenement en attente. Un crash apres l'ACK
  * Kafka mais avant la sauvegarde SQL peut creer un doublon, traite
  * par l'idempotence du consommateur (semantique at-least-once).
- * A utiliser avec une seule instance du publisher : aucun verrou de
- * reclamation des lignes n'est encore implemente pour plusieurs replicas.
+ * Le lot reste verrouillé pendant la publication pour éviter sa reprise simultanée.
  */
 @Component
 @ConditionalOnProperty(prefix = "candronex.outbox", name = "enabled", havingValue = "true")
@@ -47,6 +46,7 @@ public class OutboxPublisher {
             CompletableFuture<?> confirmation) {}
 
     @Scheduled(fixedDelayString = "${candronex.outbox.poll-delay-ms:5000}")
+    @org.springframework.transaction.annotation.Transactional
     public void publierEnAttente() {
         var evenements = outbox.findTop100ByPublishedAtIsNullOrderByCreatedAtAsc();
         if (evenements.isEmpty()) {

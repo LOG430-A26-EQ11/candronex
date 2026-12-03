@@ -1,0 +1,8 @@
+# REST des trois adaptateurs. Le programme en ligne de commande ne démarre pas.
+spring:
+  main:
+    web-application-type: servlet
+
+server:
+  address: 127.0.0.1
+  port: 8091
