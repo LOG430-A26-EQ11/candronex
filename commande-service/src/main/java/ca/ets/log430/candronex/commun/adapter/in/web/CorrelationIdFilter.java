@@ -25,6 +25,7 @@ public class CorrelationIdFilter extends OncePerRequestFilter {
 
     public static final String EN_TETE = "X-Correlation-Id";
     public static final String CLE_MDC = "correlationId";
+    public static final String TRACE_ID_MDC = "traceId";
 
     // Commande concernée, transmise d'un service à l'autre (absente de KrakenD : un client ne peut pas l'injecter)
     public static final String EN_TETE_COMMANDE = "X-Commande-Id";
@@ -41,6 +42,10 @@ public class CorrelationIdFilter extends OncePerRequestFilter {
         String id = (recu != null && FORMAT.matcher(recu).matches()) ? recu : UUID.randomUUID().toString();
 
         MDC.put(CLE_MDC, id);
+        String trace = requete.getHeader("traceparent");
+        if (trace != null && trace.matches("00-[0-9a-f]{32}-[0-9a-f]{16}-[0-9a-f]{2}")) {
+            MDC.put(TRACE_ID_MDC, trace.substring(3, 35));
+        }
         String commandeId = requete.getHeader(EN_TETE_COMMANDE);
         if (commandeId != null && FORMAT.matcher(commandeId).matches()) {
             MDC.put(CLE_MDC_COMMANDE, commandeId);
@@ -51,6 +56,7 @@ public class CorrelationIdFilter extends OncePerRequestFilter {
         } finally {
             MDC.remove(CLE_MDC);          // le fil d'exécution est réutilisé pour d'autres requêtes
             MDC.remove(CLE_MDC_COMMANDE);
+            MDC.remove(TRACE_ID_MDC);
         }
     }
 }

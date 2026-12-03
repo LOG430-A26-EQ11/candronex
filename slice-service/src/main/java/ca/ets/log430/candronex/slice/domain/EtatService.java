@@ -11,5 +11,6 @@ public enum EtatService {
     /** Échec certain : aucune configuration n'a été appliquée au réseau. */
     ECHEC,
     /** Échec explicite dont l'issue est inconnue (délai dépassé) : vérifier l'état réel avant toute reprise. */
-    ECHEC_INDETERMINE
+    ECHEC_INDETERMINE,
+    ANNULE, COMPENSE, ECHEC_COMPENSATION
 }

@@ -69,6 +69,91 @@
   },
   "endpoints": [
     {
+      "@comment": "UC-10 - Reprise",
+      "endpoint": "/api/commande-service/v1/commande/{commandeId}/reprise",
+      "method": "POST",
+      "input_headers": [
+        "Authorization",
+        "X-Client-Id",
+        "Content-Type",
+        "Idempotency-Key",
+        "X-Correlation-Id",
+        "traceparent",
+        "tracestate"
+      ],
+      "output_encoding": "no-op",
+      "backend": [
+        {
+          "host": [
+            "http://commande-service:8082"
+          ],
+          "url_pattern": "/api/commande-service/v1/commande/{commandeId}/reprise",
+          "encoding": "no-op"
+        }
+      ],
+      "extra_config": {
+        "auth/validator": {
+          "alg": "RS256",
+          "jwk_url": "http://keycloak:8080/realms/candronex/protocol/openid-connect/certs",
+          "disable_jwk_security": true,
+          "issuer": "http://localhost:8081/realms/candronex",
+          "audience": [
+            "candronex-api"
+          ],
+          "cache": true,
+          "propagate_claims": [
+            [
+              "azp",
+              "X-Client-Id"
+            ]
+          ]
+        }
+      }
+    },
+    {
+      "@comment": "UC-15 - Annulation",
+      "endpoint": "/api/commande-service/v1/commande/{commandeId}/annulation",
+      "method": "POST",
+      "input_headers": [
+        "Authorization",
+        "X-Client-Id",
+        "Content-Type",
+        "Idempotency-Key",
+        "X-Correlation-Id",
+        "traceparent",
+        "tracestate"
+      ],
+      "output_encoding": "no-op",
+      "backend": [
+        {
+          "host": [
+            "http://commande-service:8082"
+          ],
+          "url_pattern": "/api/commande-service/v1/commande/{commandeId}/annulation",
+          "encoding": "no-op"
+        }
+      ],
+      "extra_config": {
+        "auth/validator": {
+          "alg": "RS256",
+          "jwk_url": "http://keycloak:8080/realms/candronex/protocol/openid-connect/certs",
+          "disable_jwk_security": true,
+          "issuer": "http://localhost:8081/realms/candronex",
+          "audience": [
+            "candronex-api"
+          ],
+          "cache": true,
+          "propagate_claims": [
+            [
+              "azp",
+              "X-Client-Id"
+            ]
+          ]
+        }
+      }
+    },
+
+    {
       "@comment": "UC-16 - Créer une flotte",
       "endpoint": "/api/drone-service/v1/flotte",
       "method": "POST",
@@ -313,7 +398,8 @@
       "input_query_strings": [
         "page",
         "taille",
-        "pret"
+        "pret",
+        "configuration"
       ],
       "input_headers": [
         "Authorization",

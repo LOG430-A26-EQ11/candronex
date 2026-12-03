@@ -26,4 +26,15 @@ public interface ServiceRepository {
     Optional<Service> trouverPourClient(ClientId clientId, ServiceId id);
 
     List<Service> trouverParCommande(ClientId clientId, UUID commandeId);
+
+    boolean prendreEnChargeSiEnAttente(ServiceId id);
+
+    /**
+     * Enregistre atomiquement l'état final du service
+     * et l'événement de résultat dans l'Outbox.
+     *
+     * Les deux écritures doivent réussir ou échouer ensemble.
+     * Cette opération ne publie pas directement vers Kafka.
+     */
+    void sauvegarderAvecResultat(Service service);
 }

@@ -23,6 +23,7 @@ class SelectionAdaptateurReseauTest {
 
     private final ApplicationContextRunner contexte = new ApplicationContextRunner()
             .withUserConfiguration(ReseauConfig.class, MockOpen5GSAdapter.class)
+            .withBean(MockReseauEtat.class, () -> org.mockito.Mockito.mock(MockReseauEtat.class))
             .withBean(MeterRegistry.class, () -> metriques)
             .withBean(ObservationRegistry.class, () -> {
                 ObservationRegistry registre = ObservationRegistry.create();

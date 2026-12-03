@@ -19,6 +19,8 @@ import org.springframework.stereotype.Component;
 import org.springframework.web.client.HttpClientErrorException;
 import org.springframework.web.client.RestClient;
 import org.springframework.web.client.RestClientException;
+import org.springframework.security.oauth2.client.OAuth2AuthorizedClientManager;
+import org.springframework.security.oauth2.client.OAuth2AuthorizeRequest;
 
 import java.time.Duration;
 import java.util.Optional;
@@ -34,11 +36,24 @@ class IdentiteReseauRestAdapter implements IdentiteReseauPort {
 
     private final RestClient client;
 
-    IdentiteReseauRestAdapter(RestClient.Builder builder, @Value("${candronex.drone-service.url}") String url) {
-        SimpleClientHttpRequestFactory delais = new SimpleClientHttpRequestFactory();
+    private final OAuth2AuthorizedClientManager oauth2Manager;
+
+    IdentiteReseauRestAdapter(
+            RestClient.Builder builder,
+            @Value("${candronex.drone-service.url}") String url,
+            OAuth2AuthorizedClientManager oauth2Manager) {
+
+        SimpleClientHttpRequestFactory delais =
+                new SimpleClientHttpRequestFactory();
+
         delais.setConnectTimeout(Duration.ofSeconds(2));
         delais.setReadTimeout(Duration.ofSeconds(3));
-        this.client = builder.baseUrl(url).requestFactory(delais).build();
+
+        this.client = builder.baseUrl(url)
+                .requestFactory(delais)
+                .build();
+
+        this.oauth2Manager = oauth2Manager;
     }
 
     @Override
@@ -52,6 +67,11 @@ class IdentiteReseauRestAdapter implements IdentiteReseauPort {
                     .headers(h -> {
                         String commandeId = MDC.get(CorrelationIdFilter.CLE_MDC_COMMANDE);
                         if (commandeId != null) h.set(CorrelationIdFilter.EN_TETE_COMMANDE, commandeId);
+
+                        // Appel Kafka : transmettre le propriétaire du drone
+                        if (!(SecurityContextHolder.getContext().getAuthentication() instanceof JwtAuthenticationToken)) {
+                            h.set("X-CanDroneX-Client-Id", clientId.valeur());
+                        }
                     })
                     .retrieve()
                     .body(IdentiteDto.class);
@@ -70,11 +90,32 @@ class IdentiteReseauRestAdapter implements IdentiteReseauPort {
 
     /** Le jeton du client qui a demandé l'activation, tel que reçu : drone-service fera sa propre validation. */
     private String jetonCourant() {
-        Authentication auth = SecurityContextHolder.getContext().getAuthentication();
-        if (!(auth instanceof JwtAuthenticationToken jwt)) {
-            throw new IdentiteReseauIndisponibleException("aucun jeton à transmettre à drone-service");
+
+        Authentication auth =
+                SecurityContextHolder.getContext().getAuthentication();
+
+        //  appel REST classique
+        if (auth instanceof JwtAuthenticationToken jwt) {
+            return "Bearer " + jwt.getToken().getTokenValue();
         }
-        return "Bearer " + jwt.getToken().getTokenValue();
+
+        // traitement Kafka sans JWT utilisateur
+        OAuth2AuthorizeRequest requete =
+                OAuth2AuthorizeRequest
+                        .withClientRegistrationId("slice-service")
+                        .principal("slice-service")
+                        .build();
+
+        var clientAutorise = oauth2Manager.authorize(requete);
+
+        if (clientAutorise == null) {
+            throw new IdentiteReseauIndisponibleException(
+                    "Impossible d'obtenir le JWT technique de slice-service"
+            );
+        }
+
+        return "Bearer " +
+                clientAutorise.getAccessToken().getTokenValue();
     }
 
     /** DTO dédié : seuls les champs utiles à l'activation. */

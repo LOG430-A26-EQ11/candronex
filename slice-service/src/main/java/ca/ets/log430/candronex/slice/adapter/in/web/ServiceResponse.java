@@ -15,7 +15,7 @@ public record ServiceResponse(
         @Schema(example = "C2") String typeService,
         @Schema(description = "Identifiant de la slice (sst-sd)", example = "2-000001") String snssai,
         @Schema(description = "ECHEC_INDETERMINE : délai dépassé, issue inconnue (vérifier avant toute reprise)",
-                allowableValues = {"EN_ATTENTE", "EN_ACTIVATION", "ACTIF", "ECHEC", "ECHEC_INDETERMINE"},
+                allowableValues = {"EN_ATTENTE", "EN_ACTIVATION", "ACTIF", "ECHEC", "ECHEC_INDETERMINE", "ANNULE", "COMPENSE", "ECHEC_COMPENSATION"},
                 example = "ACTIF") String etat,
         @Schema(description = "Acceptation de la commande : début de la mesure du délai d'activation",
                 example = "2026-10-31T14:02:11.204Z") Instant acceptedAt,

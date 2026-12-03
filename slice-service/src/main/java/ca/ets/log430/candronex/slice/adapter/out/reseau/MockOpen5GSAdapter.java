@@ -46,6 +46,31 @@ public class MockOpen5GSAdapter implements NetworkProvisioningPort {
     private final long delaiAttenteMs;
     /** Générateur à utiliser pour un appel : partagé (hasard libre) ou propre à cet appel (graine fixée). */
     private final BiFunction<IdentiteReseau, ConfigurationSlice, RandomGenerator> hasard;
+    @Autowired private MockReseauEtat etatPersistant;
+    private final java.util.Set<String> profilsTest = java.util.concurrent.ConcurrentHashMap.newKeySet();
+
+    private static String cle(IdentiteReseau abonne, ConfigurationSlice configuration) {
+        try {
+            return java.util.HexFormat.of().formatHex(java.security.MessageDigest.getInstance("SHA-256")
+                    .digest((abonne.imsi() + "|" + configuration.snssai() + "|" + configuration.dnn())
+                    .getBytes(java.nio.charset.StandardCharsets.UTF_8)));
+        } catch (java.security.NoSuchAlgorithmException e) { throw new IllegalStateException(e); }
+    }
+
+    @Override
+    public ca.ets.log430.candronex.slice.domain.EtatConfigurationReseau verifier(IdentiteReseau abonne, ConfigurationSlice configuration) {
+        String cle = cle(abonne, configuration);
+        boolean existe = etatPersistant == null ? profilsTest.contains(cle) : etatPersistant.existe(cle);
+        return existe ? ca.ets.log430.candronex.slice.domain.EtatConfigurationReseau.APPLIQUEE
+                : ca.ets.log430.candronex.slice.domain.EtatConfigurationReseau.ABSENTE;
+    }
+
+    @Override
+    public ResultatProvisionnement retirer(IdentiteReseau abonne, ConfigurationSlice configuration) {
+        String cle = cle(abonne, configuration);
+        if (etatPersistant == null) profilsTest.remove(cle); else etatPersistant.retirer(cle);
+        return ResultatProvisionnement.succes();
+    }
 
     @Autowired
     public MockOpen5GSAdapter(@Value("${candronex.mock.latence-min-ms}") long latenceMinMs,
@@ -121,6 +146,8 @@ public class MockOpen5GSAdapter implements NetworkProvisioningPort {
             log.warn("[adapter.out] réseau simulé : échec de la configuration snssai={}", configuration.snssai());
             return ResultatProvisionnement.echec("Échec simulé par le réseau (MOCK_TAUX_ECHEC=" + tauxEchec + ")");
         }
+        String cle = cle(abonne, configuration);
+        if (etatPersistant == null) profilsTest.add(cle); else etatPersistant.appliquer(cle);
         log.info("[adapter.out] réseau simulé : configuration appliquée snssai={}", configuration.snssai());
         return ResultatProvisionnement.succes();
     }

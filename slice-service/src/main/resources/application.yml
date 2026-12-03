@@ -8,6 +8,19 @@ spring:
     url: ${SPRING_DATASOURCE_URL:jdbc:postgresql://localhost:5432/slice}
     username: ${SPRING_DATASOURCE_USERNAME:slice}
     password: ${SPRING_DATASOURCE_PASSWORD:slice}
+  kafka:
+    bootstrap-servers: ${KAFKA_BOOTSTRAP_SERVERS:localhost:29092}
+    consumer:
+      group-id: candronex-slice-activation-v1
+      auto-offset-reset: latest
+      key-deserializer: org.apache.kafka.common.serialization.StringDeserializer
+      value-deserializer: org.apache.kafka.common.serialization.StringDeserializer
+    producer:
+      key-serializer: org.apache.kafka.common.serialization.StringSerializer
+      value-serializer: org.apache.kafka.common.serialization.StringSerializer
+    listener:
+        concurrency: ${KAFKA_LISTENER_CONCURRENCY:12}
+
   security:
     oauth2:
       resourceserver:
@@ -18,6 +31,16 @@ spring:
           issuer-uri: ${JWT_ISSUER:http://localhost:8081/realms/candronex}
           # Audience attendue (aud) : un jeton émis pour une autre API est refusé
           audiences: candronex-api
+      client:
+        registration:
+          slice-service:
+            provider: keycloak
+            client-id: slice-service
+            client-secret: ${SLICE_SERVICE_CLIENT_SECRET}
+            authorization-grant-type: client_credentials
+        provider:
+          keycloak:
+            token-uri: http://keycloak:8080/realms/candronex/protocol/openid-connect/token
   jpa:
     hibernate:
       ddl-auto: validate      # Flyway crée le schéma ; Hibernate vérifie seulement
@@ -67,4 +90,12 @@ candronex:
     latence-max-ms: ${MOCK_LATENCE_MAX_MS:1500}
     taux-echec: ${MOCK_TAUX_ECHEC:0.0}             # 0.0 = 0 %, 1.0 = 100 %
     delai-attente-ms: ${MOCK_DELAI_ATTENTE_MS:5000}  # au-delà : issue indéterminée
-    graine: ${MOCK_GRAINE:}                        # vide = hasard libre ; fixée = mêmes latences et pannes (banc A/B)
+    graine: ${MOCK_GRAINE:}
+  kafka:
+    consumer-enabled: ${CANDRONEX_KAFKA_CONSUMER_ENABLED:false}
+    topic: ${CANDRONEX_KAFKA_TOPIC:candronex.commande.v1}
+
+  activation-outbox:
+      enabled: ${CANDRONEX_ACTIVATION_OUTBOX_ENABLED:false}
+      topic: ${CANDRONEX_ACTIVATION_OUTBOX_TOPIC:candronex.activation.v1}
+      poll-delay-ms: ${CANDRONEX_ACTIVATION_OUTBOX_POLL_DELAY_MS:250}

@@ -26,6 +26,8 @@ import java.util.UUID;
 @RestController
 public class OrdreFlotteController {
     private final OrdreFlotteService ordreFlotteService;
+    @org.springframework.beans.factory.annotation.Value("${candronex.activation.mode:REST}")
+    private String modeActivation = "REST";
 
     private final CommandeService commandeService;
 
@@ -34,6 +36,11 @@ public class OrdreFlotteController {
         this.ordreFlotteService = ordreFlotteService;
     }
 
+    @io.swagger.v3.oas.annotations.responses.ApiResponses({
+            @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "200", description = "Ordre existant"),
+            @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "201", description = "Ordre REST"),
+            @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "202", description = "Ordre Kafka accepté")
+    })
     @PostMapping(CommandeController.CHEMIN + "/flotte")
     public ResponseEntity<CommandeResponse> passer(
             @AuthenticationPrincipal Jwt jeton,
@@ -52,7 +59,9 @@ public class OrdreFlotteController {
         }
 
         URI emplacement = URI.create(CommandeController.CHEMIN + "/" + corps.commandeId());
-        return ResponseEntity.created(emplacement).body(corps);
+        return "KAFKA".equalsIgnoreCase(modeActivation)
+                ? ResponseEntity.accepted().location(emplacement).body(corps)
+                : ResponseEntity.created(emplacement).body(corps);
     }
 
     @GetMapping("/internal/flottes/{flotteId}/ordres/{ordreId}")

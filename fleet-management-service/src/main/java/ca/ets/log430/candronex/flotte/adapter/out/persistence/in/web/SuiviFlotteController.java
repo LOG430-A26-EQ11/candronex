@@ -32,7 +32,8 @@ public class SuiviFlotteController {
             @PathVariable("ordreId") UUID ordreId,
             @RequestParam(name = "page", defaultValue = "0") int page,
             @RequestParam(name = "taille", defaultValue = "20") int taille,
-            @RequestParam(name = "pret", required = false) Boolean pret) {
+            @RequestParam(name = "pret", required = false) Boolean pret,
+            @RequestParam(name = "configuration", required = false) String configuration) {
         if (page < 0 || taille < 1 || taille > 100) {
             throw new DonneeInvalideException("PAGINATION_INVALIDE",
                     "La page doit être positive ou nulle et la taille comprise entre 1 et 100.");
@@ -48,7 +49,7 @@ public class SuiviFlotteController {
             throw new SuiviIntrouvableException();
         }
 
-        return SuiviFlotteMapper.depuis(flotteId, ordreId, lignes, page, taille, pret);
+        return SuiviFlotteMapper.depuis(flotteId, ordreId, lignes, page, taille, pret, configuration);
     }
 
     private static class SuiviIntrouvableException extends RessourceIntrouvableException {

@@ -96,6 +96,42 @@ public class Service {
         completedAt = Objects.requireNonNull(maintenant, "maintenant");
     }
 
+    /** Reprise explicite, jamais déclenchée par un doublon de la demande initiale. */
+    public void reprendre() {
+        if (etat != EtatService.ECHEC && etat != EtatService.ECHEC_INDETERMINE)
+            throw new TransitionInvalideException(etat, "reprendre");
+        etat = EtatService.EN_ACTIVATION;
+        causeEchec = null;
+        activatedAt = null;
+        completedAt = null;
+    }
+
+    public void annulerSansReseau(Instant maintenant) {
+        if (etat != EtatService.EN_ATTENTE && etat != EtatService.ECHEC)
+            throw new TransitionInvalideException(etat, "annuler sans réseau");
+        etat = EtatService.ANNULE;
+        causeEchec = null;
+        completedAt = Objects.requireNonNull(maintenant);
+    }
+
+    public void confirmerCompensation(Instant maintenant) {
+        if (etat != EtatService.ACTIF && etat != EtatService.ECHEC_INDETERMINE
+                && etat != EtatService.EN_ACTIVATION && etat != EtatService.ECHEC_COMPENSATION)
+            throw new TransitionInvalideException(etat, "compenser");
+        etat = EtatService.COMPENSE;
+        causeEchec = null;
+        completedAt = Objects.requireNonNull(maintenant);
+    }
+
+    public void echouerCompensation(String cause, Instant maintenant) {
+        if (etat != EtatService.ACTIF && etat != EtatService.ECHEC_INDETERMINE
+                && etat != EtatService.EN_ACTIVATION && etat != EtatService.ECHEC_COMPENSATION)
+            throw new TransitionInvalideException(etat, "échouer la compensation");
+        etat = EtatService.ECHEC_COMPENSATION;
+        causeEchec = Objects.requireNonNull(cause);
+        completedAt = Objects.requireNonNull(maintenant);
+    }
+
     /** Délai d'activation (activatedAt - acceptedAt), connu seulement une fois le service actif. */
     public Optional<Duration> delaiActivation() {
         return Optional.ofNullable(activatedAt).map(fin -> Duration.between(acceptedAt, fin));

@@ -1,0 +1,339 @@
+{
+  "asyncapi": "3.0.0",
+  "info": {
+    "title": "CanDroneX - Saga Phase 3",
+    "version": "1.0.0",
+    "description": "Contrat du flux de configuration. Les événements historiques restent acceptés; traceId et causationId doivent être complétés par le chantier observabilité."
+  },
+  "servers": {
+    "kafka": {
+      "host": "kafka:19092",
+      "protocol": "kafka"
+    },
+    "simulateur": {
+      "host": "kafka:19092",
+      "protocol": "kafka",
+      "description": "Courtier du profil events de la sonde Open5GS."
+    }
+  },
+  "channels": {
+    "commandes": {
+      "address": "candronex.commande.charge192.parservice.v1",
+      "messages": {
+        "CommandeAcceptee": {
+          "$ref": "#/components/messages/CommandeAcceptee"
+        },
+        "RepriseConfigurationDemandee": {
+          "$ref": "#/components/messages/RepriseConfigurationDemandee"
+        },
+        "AnnulationConfigurationDemandee": {
+          "$ref": "#/components/messages/AnnulationConfigurationDemandee"
+        },
+        "FleetConfigurationCompleted": {
+          "$ref": "#/components/messages/FleetConfigurationCompleted"
+        },
+        "FleetConfigurationPartiallyCompleted": {
+          "$ref": "#/components/messages/FleetConfigurationPartiallyCompleted"
+        },
+        "FleetConfigurationCancelled": {
+          "$ref": "#/components/messages/FleetConfigurationCancelled"
+        }
+      }
+    },
+    "activation": {
+      "address": "candronex.activation.v1",
+      "messages": {
+        "ServiceConfigurationStarted": {
+          "$ref": "#/components/messages/ServiceConfigurationStarted"
+        },
+        "ServiceConfigure": {
+          "$ref": "#/components/messages/ServiceConfigure"
+        },
+        "ServiceConfigurationEchouee": {
+          "$ref": "#/components/messages/ServiceConfigurationEchouee"
+        },
+        "ServiceConfigurationIndeterminee": {
+          "$ref": "#/components/messages/ServiceConfigurationIndeterminee"
+        },
+        "ServiceConfigurationAnnulee": {
+          "$ref": "#/components/messages/ServiceConfigurationAnnulee"
+        },
+        "ServiceConfigurationRemoved": {
+          "$ref": "#/components/messages/ServiceConfigurationRemoved"
+        },
+        "ServiceCompensationEchouee": {
+          "$ref": "#/components/messages/ServiceCompensationEchouee"
+        }
+      }
+    },
+    "connectivitePdu": {
+      "address": "pdu-session-events",
+      "servers": [
+        {
+          "$ref": "#/servers/simulateur"
+        }
+      ],
+      "messages": {
+        "PduSessionObservee": {
+          "$ref": "#/components/messages/PduSessionObservee"
+        }
+      }
+    }
+  },
+  "operations": {
+    "CommandeCommandesSend": {
+      "action": "send",
+      "channel": {
+        "$ref": "#/channels/commandes"
+      },
+      "messages": [
+        {
+          "$ref": "#/channels/commandes/messages/CommandeAcceptee"
+        },
+        {
+          "$ref": "#/channels/commandes/messages/RepriseConfigurationDemandee"
+        },
+        {
+          "$ref": "#/channels/commandes/messages/AnnulationConfigurationDemandee"
+        },
+        {
+          "$ref": "#/channels/commandes/messages/FleetConfigurationCompleted"
+        },
+        {
+          "$ref": "#/channels/commandes/messages/FleetConfigurationPartiallyCompleted"
+        },
+        {
+          "$ref": "#/channels/commandes/messages/FleetConfigurationCancelled"
+        }
+      ]
+    },
+    "SliceCommandesReceive": {
+      "action": "receive",
+      "channel": {
+        "$ref": "#/channels/commandes"
+      },
+      "messages": [
+        {
+          "$ref": "#/channels/commandes/messages/CommandeAcceptee"
+        },
+        {
+          "$ref": "#/channels/commandes/messages/RepriseConfigurationDemandee"
+        },
+        {
+          "$ref": "#/channels/commandes/messages/AnnulationConfigurationDemandee"
+        }
+      ]
+    },
+    "FleetCommandesReceive": {
+      "action": "receive",
+      "channel": {
+        "$ref": "#/channels/commandes"
+      },
+      "messages": [
+        {
+          "$ref": "#/channels/commandes/messages/CommandeAcceptee"
+        }
+      ]
+    },
+    "SliceActivationSend": {
+      "action": "send",
+      "channel": {
+        "$ref": "#/channels/activation"
+      },
+      "messages": [
+        {
+          "$ref": "#/channels/activation/messages/ServiceConfigurationStarted"
+        },
+        {
+          "$ref": "#/channels/activation/messages/ServiceConfigure"
+        },
+        {
+          "$ref": "#/channels/activation/messages/ServiceConfigurationEchouee"
+        },
+        {
+          "$ref": "#/channels/activation/messages/ServiceConfigurationIndeterminee"
+        },
+        {
+          "$ref": "#/channels/activation/messages/ServiceConfigurationAnnulee"
+        },
+        {
+          "$ref": "#/channels/activation/messages/ServiceConfigurationRemoved"
+        },
+        {
+          "$ref": "#/channels/activation/messages/ServiceCompensationEchouee"
+        }
+      ]
+    },
+    "CommandeActivationReceive": {
+      "action": "receive",
+      "channel": {
+        "$ref": "#/channels/activation"
+      },
+      "messages": [
+        {
+          "$ref": "#/channels/activation/messages/ServiceConfigurationStarted"
+        },
+        {
+          "$ref": "#/channels/activation/messages/ServiceConfigure"
+        },
+        {
+          "$ref": "#/channels/activation/messages/ServiceConfigurationEchouee"
+        },
+        {
+          "$ref": "#/channels/activation/messages/ServiceConfigurationIndeterminee"
+        },
+        {
+          "$ref": "#/channels/activation/messages/ServiceConfigurationAnnulee"
+        },
+        {
+          "$ref": "#/channels/activation/messages/ServiceConfigurationRemoved"
+        },
+        {
+          "$ref": "#/channels/activation/messages/ServiceCompensationEchouee"
+        }
+      ]
+    },
+    "FleetActivationReceive": {
+      "action": "receive",
+      "channel": {
+        "$ref": "#/channels/activation"
+      },
+      "messages": [
+        {
+          "$ref": "#/channels/activation/messages/ServiceConfigurationStarted"
+        },
+        {
+          "$ref": "#/channels/activation/messages/ServiceConfigure"
+        },
+        {
+          "$ref": "#/channels/activation/messages/ServiceConfigurationEchouee"
+        },
+        {
+          "$ref": "#/channels/activation/messages/ServiceConfigurationIndeterminee"
+        },
+        {
+          "$ref": "#/channels/activation/messages/ServiceConfigurationAnnulee"
+        },
+        {
+          "$ref": "#/channels/activation/messages/ServiceConfigurationRemoved"
+        },
+        {
+          "$ref": "#/channels/activation/messages/ServiceCompensationEchouee"
+        }
+      ]
+    },
+    "observerConnectivitePdu": {
+      "action": "receive",
+      "channel": {
+        "$ref": "#/channels/connectivitePdu"
+      },
+      "messages": [
+        {
+          "$ref": "#/channels/connectivitePdu/messages/PduSessionObservee"
+        }
+      ]
+    }
+  },
+  "components": {
+    "messages": {
+      "CommandeAcceptee": {
+        "name": "CommandeAcceptee",
+        "contentType": "application/json",
+        "payload": {
+          "$ref": "./schemas/CommandeAcceptee.json"
+        }
+      },
+      "RepriseConfigurationDemandee": {
+        "name": "RepriseConfigurationDemandee",
+        "contentType": "application/json",
+        "payload": {
+          "$ref": "./schemas/RepriseConfigurationDemandee.json"
+        }
+      },
+      "AnnulationConfigurationDemandee": {
+        "name": "AnnulationConfigurationDemandee",
+        "contentType": "application/json",
+        "payload": {
+          "$ref": "./schemas/AnnulationConfigurationDemandee.json"
+        }
+      },
+      "ServiceConfigurationStarted": {
+        "name": "ServiceConfigurationStarted",
+        "contentType": "application/json",
+        "payload": {
+          "$ref": "./schemas/ServiceConfigurationStarted.json"
+        }
+      },
+      "ServiceConfigure": {
+        "name": "ServiceConfigure",
+        "contentType": "application/json",
+        "payload": {
+          "$ref": "./schemas/ServiceConfigure.json"
+        }
+      },
+      "ServiceConfigurationEchouee": {
+        "name": "ServiceConfigurationEchouee",
+        "contentType": "application/json",
+        "payload": {
+          "$ref": "./schemas/ServiceConfigurationEchouee.json"
+        }
+      },
+      "ServiceConfigurationIndeterminee": {
+        "name": "ServiceConfigurationIndeterminee",
+        "contentType": "application/json",
+        "payload": {
+          "$ref": "./schemas/ServiceConfigurationIndeterminee.json"
+        }
+      },
+      "ServiceConfigurationAnnulee": {
+        "name": "ServiceConfigurationAnnulee",
+        "contentType": "application/json",
+        "payload": {
+          "$ref": "./schemas/ServiceConfigurationAnnulee.json"
+        }
+      },
+      "ServiceConfigurationRemoved": {
+        "name": "ServiceConfigurationRemoved",
+        "contentType": "application/json",
+        "payload": {
+          "$ref": "./schemas/ServiceConfigurationRemoved.json"
+        }
+      },
+      "ServiceCompensationEchouee": {
+        "name": "ServiceCompensationEchouee",
+        "contentType": "application/json",
+        "payload": {
+          "$ref": "./schemas/ServiceCompensationEchouee.json"
+        }
+      },
+      "FleetConfigurationCompleted": {
+        "name": "FleetConfigurationCompleted",
+        "contentType": "application/json",
+        "payload": {
+          "$ref": "./schemas/FleetConfigurationCompleted.json"
+        }
+      },
+      "FleetConfigurationPartiallyCompleted": {
+        "name": "FleetConfigurationPartiallyCompleted",
+        "contentType": "application/json",
+        "payload": {
+          "$ref": "./schemas/FleetConfigurationPartiallyCompleted.json"
+        }
+      },
+      "FleetConfigurationCancelled": {
+        "name": "FleetConfigurationCancelled",
+        "contentType": "application/json",
+        "payload": {
+          "$ref": "./schemas/FleetConfigurationCancelled.json"
+        }
+      },
+      "PduSessionObservee": {
+        "name": "PduSessionObservee",
+        "contentType": "application/json",
+        "payload": {
+          "$ref": "./schemas/PduSessionObservee.json"
+        }
+      }
+    }
+  }
+}

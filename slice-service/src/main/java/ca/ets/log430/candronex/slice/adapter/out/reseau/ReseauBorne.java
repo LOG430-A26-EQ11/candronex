@@ -92,4 +92,14 @@ public class ReseauBorne implements NetworkProvisioningPort {
     NetworkProvisioningPort adaptateur() {
         return adaptateur;
     }
+    @Override
+    public ca.ets.log430.candronex.slice.domain.EtatConfigurationReseau verifier(
+            IdentiteReseau abonne, ConfigurationSlice configuration) {
+        return adaptateur.verifier(abonne, configuration);
+    }
+
+    @Override
+    public ResultatProvisionnement retirer(IdentiteReseau abonne, ConfigurationSlice configuration) {
+        return adaptateur.retirer(abonne, configuration);
+    }
 }

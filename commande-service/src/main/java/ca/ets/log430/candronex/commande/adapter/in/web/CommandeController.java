@@ -48,7 +48,7 @@ public class CommandeController {
                     + "TYPE_SERVICE_INVALIDE ; 404 DRONE_INTROUVABLE ; 409 CLE_IDEMPOTENCE_REUTILISEE ; "
                     + "422 DRONE_NON_ELIGIBLE, SERVICE_INCONNU, ELEMENT_EN_DOUBLE ; 503 DRONE_SERVICE_INDISPONIBLE.")
     @ApiResponse(responseCode = "201", description = "Commande créée ; activation demandée (état EN_COURS) "
-            + "ou en attente (RECUE)", headers = @Header(name = "Location", description = "URL de la commande créée"))
+            + "ou en attente (RECUE)", headers = @Header(name = "Location", description = "URL de la commande créée", schema = @io.swagger.v3.oas.annotations.media.Schema(type = "string")))
     @ApiResponse(responseCode = "200", description = "Rejeu : même clé et même contenu, la commande existante")
     @ApiResponse(responseCode = "400", ref = ContratOpenApi.REPONSES + "RequeteInvalide")
     @ApiResponse(responseCode = "401", ref = ContratOpenApi.REPONSES + "NonAuthentifie")

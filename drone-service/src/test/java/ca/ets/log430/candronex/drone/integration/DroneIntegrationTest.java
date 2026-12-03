@@ -37,6 +37,7 @@ class DroneIntegrationTest {
     static final String INSPECTRA = "jeton-inspectra";
     static final String AEROTECH = "jeton-aerotech";
     static final String INVALIDE = "jeton-invalide";
+    static final String SLICE = "jeton-slice";
 
     @Autowired MockMvc mvc;
     @Autowired JdbcTemplate jdbc;
@@ -48,6 +49,7 @@ class DroneIntegrationTest {
         when(decodeurJwt.decode(INSPECTRA)).thenReturn(jeton("inspectra-demo"));
         when(decodeurJwt.decode(AEROTECH)).thenReturn(jeton("aerotech-demo"));
         when(decodeurJwt.decode(INVALIDE)).thenThrow(new BadJwtException("Signature invalide"));
+        when(decodeurJwt.decode(SLICE)).thenReturn(jeton("slice-service"));
     }
 
     @Test
@@ -92,6 +94,33 @@ class DroneIntegrationTest {
         mvc.perform(get("/api/drone-service/v1/drone/{id}/identite-reseau", droneId)
                         .header(HttpHeaders.AUTHORIZATION, "Bearer " + AEROTECH))
                 .andExpect(status().isNotFound());
+    }
+    @Test
+    void sliceServicePeutConsulterLeDroneDuClient() throws Exception {
+
+        String droneId = nouveauDroneId();
+
+        // Inspectra enregistre son drone
+        enregistrer(INSPECTRA, droneId)
+                .andExpect(status().isCreated());
+
+        // slice-service consulte l'identité réseau d'Inspectra
+        mvc.perform(get("/api/drone-service/v1/drone/{id}/identite-reseau", droneId)
+                        .header(HttpHeaders.AUTHORIZATION, "Bearer " + SLICE)
+                        .header("X-CanDroneX-Client-Id", "inspectra-demo"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.imsi").isNotEmpty());
+    }
+
+    @Test
+    void unClientNePeutPasUsurperUnAutreClientAvecEnTete() throws Exception {
+        String droneId = nouveauDroneId();
+        enregistrer(INSPECTRA, droneId).andExpect(status().isCreated());
+
+        mvc.perform(get("/api/drone-service/v1/drone/{id}/identite-reseau", droneId)
+                        .header(HttpHeaders.AUTHORIZATION, "Bearer " + AEROTECH)
+                        .header("X-CanDroneX-Client-Id", "inspectra-demo"))
+                .andExpect(status().isForbidden());
     }
 
     /** Ce que Keycloak aurait émis pour ce client, une fois la signature vérifiée. */

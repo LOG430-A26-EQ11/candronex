@@ -137,6 +137,12 @@ paths:
           in: query
           description: Limite le détail aux drones prêts ou aux drones non prêts, selon la valeur.
           schema: { type: boolean }
+        - name: configuration
+          in: query
+          description: Limite le détail à un état de configuration tout en conservant les compteurs de l’ordre.
+          schema:
+            type: string
+            enum: [PENDING, CONFIGURING, CONFIGURED, FAILED, INDETERMINATE, CANCELLED, COMPENSATED, COMPENSATION_FAILED]
       responses:
         "200":
           description: Suivi agrégé et page de détail des drones
@@ -156,7 +162,7 @@ paths:
     post:
       tags: [Commandes]
       operationId: passerOrdreFlotte
-      summary: Soumettre un ordre de flotte en REST synchrone (UC-17)
+      summary: Soumettre un ordre de flotte (UC-17)
       description: Crée un élément par combinaison de drone de la flotte et de service demandé.
       parameters:
         - name: Idempotency-Key
@@ -186,6 +192,14 @@ paths:
           headers:
             Location:
               description: URL de la commande créée
+              schema: { type: string }
+          content:
+            application/json:
+              schema: { $ref: "commande-service.yaml#/components/schemas/CommandeResponse" }
+        "202":
+          description: Ordre enregistré et accepté pour traitement Kafka
+          headers:
+            Location:
               schema: { type: string }
           content:
             application/json:
@@ -326,6 +340,92 @@ paths:
         "500": { $ref: "commande-service.yaml#/components/responses/ErreurInterne" }
         "503": { $ref: "commande-service.yaml#/components/responses/DependanceIndisponible" }
 
+  /api/commande-service/v1/commande/{commandeId}/reprise:
+    post:
+      tags: [Commandes]
+      operationId: reprendreConfiguration
+      summary: Reprendre en lot les configurations en échec (UC-10)
+      parameters:
+        - name: commandeId
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+        - name: Idempotency-Key
+          in: header
+          required: true
+          schema: { type: string, maxLength: 100 }
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                elementIds:
+                  description: Liste vide ou absente pour sélectionner la commande entière
+                  type: array
+                  items: { type: string, format: uuid }
+      responses:
+        "202":
+          description: Demande de cycle de vie enregistrée
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [demandeId, elements, nouvelle]
+                properties:
+                  demandeId: { type: string, format: uuid }
+                  elements: { type: integer, minimum: 0 }
+                  nouvelle: { type: boolean }
+        "400": { $ref: "commande-service.yaml#/components/responses/RequeteInvalide" }
+        "401": { $ref: "#/components/responses/RefusPasserelle" }
+        "409": { $ref: "commande-service.yaml#/components/responses/CleReutilisee" }
+        "422": { $ref: "commande-service.yaml#/components/responses/RegleMetier" }
+
+  /api/commande-service/v1/commande/{commandeId}/annulation:
+    post:
+      tags: [Commandes]
+      operationId: annulerConfiguration
+      summary: Annuler les éléments et compenser le réseau (UC-15)
+      parameters:
+        - name: commandeId
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+        - name: Idempotency-Key
+          in: header
+          required: true
+          schema: { type: string, maxLength: 100 }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [motif]
+              properties:
+                elementIds:
+                  description: Liste vide ou absente pour sélectionner la commande entière
+                  type: array
+                  items: { type: string, format: uuid }
+                motif: { type: string, minLength: 1, maxLength: 200 }
+      responses:
+        "202":
+          description: Demande de cycle de vie enregistrée
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [demandeId, elements, nouvelle]
+                properties:
+                  demandeId: { type: string, format: uuid }
+                  elements: { type: integer, minimum: 0 }
+                  nouvelle: { type: boolean }
+        "400": { $ref: "commande-service.yaml#/components/responses/RequeteInvalide" }
+        "401": { $ref: "#/components/responses/RefusPasserelle" }
+        "409": { $ref: "commande-service.yaml#/components/responses/CleReutilisee" }
+        "422": { $ref: "commande-service.yaml#/components/responses/RegleMetier" }
+
   /api/commande-service/v1/commande/{commandeId}:
     get:
       tags: [Commandes]
@@ -410,6 +510,9 @@ components:
         etatOrdre: { type: string }
         versionProjection: { type: integer, format: int64, minimum: 0 }
         misAJourLe: { type: string, format: date-time }
+        acceptedAt: { type: [string, "null"], format: date-time }
+        firstConfiguredAt: { type: [string, "null"], format: date-time }
+        completedAt: { type: [string, "null"], format: date-time }
         compteursConfiguration:
           type: object
           additionalProperties: { type: integer, format: int64, minimum: 0 }
@@ -439,6 +542,7 @@ components:
       properties:
         droneId: { type: string }
         pret: { type: boolean }
+        etatDisponibilite: { type: string, enum: [READY, NOT_READY] }
         services:
           type: array
           items: { $ref: "#/components/schemas/ServiceSuivi" }
@@ -450,6 +554,11 @@ components:
         etatConfiguration: { type: string }
         etatConnectivite: { type: string }
         erreur: { type: [string, "null"] }
+        configuredAt: { type: [string, "null"], format: date-time }
+        completedAt: { type: [string, "null"], format: date-time }
+        sessionId: { type: [string, "null"], format: uuid }
+        connectiviteObserveeLe: { type: [string, "null"], format: date-time }
+        connectiviteProjeteeLe: { type: [string, "null"], format: date-time }
   securitySchemes:
     keycloak:
       type: oauth2

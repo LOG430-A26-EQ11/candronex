@@ -29,6 +29,9 @@ class ServiceTest {
         Service s = nouveauService();
         switch (etat) {
             case EN_ATTENTE -> { }
+            case ANNULE -> s.annulerSansReseau(FIN);
+            case COMPENSE -> { s.demarrerActivation(); s.confirmerCompensation(FIN); }
+            case ECHEC_COMPENSATION -> { s.demarrerActivation(); s.echouerCompensation("Retrait refus?", FIN); }
             case EN_ACTIVATION -> s.demarrerActivation();
             case ACTIF -> { s.demarrerActivation(); s.confirmerActivation(ACCEPTEE.plusMillis(800)); }
             case ECHEC -> { s.demarrerActivation(); s.echouer("échec simulé", FIN); }

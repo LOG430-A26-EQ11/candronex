@@ -4,6 +4,10 @@ import ca.ets.log430.candronex.slice.domain.*;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
+import ca.ets.log430.candronex.slice.adapter.in.kafka.CommandeAccepteeConsumer;
+import com.fasterxml.jackson.databind.ObjectMapper;
+import com.fasterxml.jackson.datatype.jsr310.JavaTimeModule;
+
 import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
@@ -140,5 +144,175 @@ class ActivationServiceTest {
 
         assertThatThrownBy(() -> service.consulter("aerotech-demo", s.id().valeur().toString()))
                 .isInstanceOf(ServiceIntrouvableException.class);
+    }
+
+
+    @Test
+    void evenementKafkaRecuDeuxFoisNActiveQuUneFois() {
+
+        var json = new ObjectMapper()
+                .registerModule(new JavaTimeModule());
+
+        var consumer = new CommandeAccepteeConsumer(service, json);
+
+        String message = """
+            {
+              "commandeId": "11111111-1111-1111-1111-111111111111",
+              "clientId": "inspectra-demo",
+              "acceptedAt": "2026-10-29T12:00:00Z",
+              "elements": [
+                {
+                  "elementId": "22222222-2222-2222-2222-222222222222",
+                  "droneId": "DRONE-001",
+                  "typeService": "C2",
+                  "caracteristiques": {
+                    "sst": 2,
+                    "sd": "000001",
+                    "dnn": "c2",
+                    "fiveQi": 7,
+                    "arp": 2,
+                    "ambrMontant": "20 Mbps",
+                    "ambrDescendant": "20 Mbps"
+                  }
+                }
+              ]
+            }
+            """;
+
+        // Kafka livre le même événement deux fois
+        consumer.recevoir(message);
+        consumer.recevoir(message);
+
+        // Un seul service et un seul appel réseau
+        assertThat(inventaire.services).hasSize(1);
+        assertThat(appelsAuReseau).hasValue(1);
+    }
+
+    @Test
+    void rejeuApresCrashReprendElementEnAttente() {
+        var requete = demande(UUID.randomUUID(), UUID.randomUUID());
+
+        IdentiteReseauPort drones = (client, drone) -> identite;
+        NetworkProvisioningPort reseau = (abonne, config) -> {
+            appelsAuReseau.incrementAndGet();
+            return reponseDuReseau;
+        };
+
+        Clock clock = Clock.fixed(MAINTENANT, ZoneOffset.UTC);
+
+        // Simule un arrêt avant l'exécution de la tâche
+        ActivationService avantCrash = new ActivationService(
+                inventaire, drones, reseau, tache -> {}, clock);
+
+        avantCrash.demander(requete);
+
+        // Simule le redémarrage et un événement Kafka rejoué
+        ActivationService apresCrash = new ActivationService(
+                inventaire, drones, reseau, Runnable::run, clock);
+
+        apresCrash.traiterDepuisKafka(requete);
+
+        var serviceRecupere = inventaire.trouverParOrigine(
+                new OrigineCommande(requete.commandeId(), requete.elementId())
+        ).orElseThrow();
+
+        assertThat(serviceRecupere.etat()).isEqualTo(EtatService.ACTIF);
+        assertThat(appelsAuReseau).hasValue(1);
+    }
+
+    @Test
+    void rejeuPendantActivationNeRelancePasLeReseau() {
+        var requete = demande(UUID.randomUUID(), UUID.randomUUID());
+
+        IdentiteReseauPort drones = (client, drone) -> identite;
+
+        NetworkProvisioningPort reseauQuiPlante = (abonne, config) -> {
+            appelsAuReseau.incrementAndGet();
+            throw new IllegalStateException("Panne simulée du réseau");
+        };
+
+        ActivationService kafka = new ActivationService(
+                inventaire,
+                drones,
+                reseauQuiPlante,
+                Runnable::run,
+                Clock.fixed(MAINTENANT, ZoneOffset.UTC)
+        );
+
+        // Premier traitement : panne pendant le provisionnement
+        assertThatThrownBy(() -> kafka.traiterDepuisKafka(requete))
+                .isInstanceOf(IllegalStateException.class);
+
+        var servicePersiste = inventaire.trouverParOrigine(
+                new OrigineCommande(requete.commandeId(), requete.elementId())
+        ).orElseThrow();
+
+        assertThat(servicePersiste.etat())
+                .isEqualTo(EtatService.EN_ACTIVATION);
+
+        // Kafka redélivre le même événement
+        assertThatThrownBy(() -> kafka.traiterDepuisKafka(requete))
+                .isInstanceOf(IllegalStateException.class)
+                .hasMessageContaining("réconciliation nécessaire");
+
+        // Aucun deuxième appel réseau
+        assertThat(appelsAuReseau).hasValue(1);
+    }
+
+    @Test
+    void reconciliationApresCrashConfirmeConfigurationExistante() {
+        var requete = demande(UUID.randomUUID(), UUID.randomUUID());
+
+        IdentiteReseauPort drones = (client, drone) -> identite;
+
+        // Simule une panne pendant le provisionnement.
+        NetworkProvisioningPort reseauQuiPlante = (abonne, config) -> {
+            appelsAuReseau.incrementAndGet();
+            throw new IllegalStateException("Crash simulé");
+        };
+
+        Clock clock = Clock.fixed(MAINTENANT, ZoneOffset.UTC);
+
+        ActivationService avantCrash = new ActivationService(
+                inventaire, drones, reseauQuiPlante, Runnable::run, clock
+        );
+
+        assertThatThrownBy(() -> avantCrash.traiterDepuisKafka(requete))
+                .isInstanceOf(IllegalStateException.class);
+
+        Service serviceBloque = inventaire.trouverParOrigine(
+                new OrigineCommande(requete.commandeId(), requete.elementId())
+        ).orElseThrow();
+
+        assertThat(serviceBloque.etat())
+                .isEqualTo(EtatService.EN_ACTIVATION);
+
+        // Après le crash, le réseau indique que la configuration existe.
+        NetworkProvisioningPort reseauApresCrash = new NetworkProvisioningPort() {
+            @Override
+            public ResultatProvisionnement appliquer(
+                    IdentiteReseau abonne, ConfigurationSlice config) {
+                appelsAuReseau.incrementAndGet();
+                return ResultatProvisionnement.succes();
+            }
+
+            @Override
+            public EtatConfigurationReseau verifier(
+                    IdentiteReseau abonne, ConfigurationSlice config) {
+                return EtatConfigurationReseau.APPLIQUEE;
+            }
+        };
+
+        var cycle = org.mockito.Mockito.mock(CycleVieActivationRepository.class);
+        org.mockito.Mockito.when(cycle.verrouiller(serviceBloque.id())).thenReturn(serviceBloque);
+        org.mockito.Mockito.when(cycle.activationExpiree(
+                org.mockito.ArgumentMatchers.eq(serviceBloque.id()), org.mockito.ArgumentMatchers.any())).thenReturn(true);
+        new CycleVieActivationService(inventaire, cycle, drones, reseauApresCrash, clock, 120000)
+                .recuperer(serviceBloque.id());
+
+        Service resultat = inventaire.trouver(serviceBloque.id()).orElseThrow();
+
+        assertThat(resultat.etat()).isEqualTo(EtatService.ACTIF);
+        assertThat(appelsAuReseau).hasValue(1);
     }
 }

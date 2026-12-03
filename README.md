@@ -101,3 +101,76 @@ keycloak/                  realm importé au démarrage
 openapi/                   contrats OpenAPI
 k6/                        test de charge et requête SQL du P95
 ```
+
+## Saga de configuration de flotte
+
+En mode Kafka, UC-17 retourne 202 et une URL de consultation. Les routes POST
+`/api/commande-service/v1/commande/{commandeId}/reprise` et
+`/api/commande-service/v1/commande/{commandeId}/annulation` exigent
+`Idempotency-Key`. Le corps peut contenir `elementIds`. Une liste vide ou
+absente sélectionne la commande entière. Un motif est obligatoire pour
+l'annulation. Le suivi de flotte accepte le paramètre `configuration`
+pour filtrer le détail en conservant les compteurs de la flotte entière.
+
+Kafka livre au moins une fois. Les consommateurs dédupliquent par identité
+d'événement ou d'élément, et les projections rejettent les révisions anciennes.
+Les schémas et le document AsyncAPI se trouvent dans `contracts/saga`.
+
+### Migrations Flyway
+
+Le chemin par défaut `classpath:db/migration` convient aux bases neuves et
+aux bases migrées depuis la version REST de `main`. Les volumes créés sous
+`7509ca5` ont des numéros Flyway déjà occupés par d'autres scripts. Pour
+chaque base de cette provenance, configurer la variable Compose correspondante
+avec `classpath:db/migration-saga-7509ca5` dans le fichier d'environnement local.
+
+- `CANDRONEX_COMMANDE_FLYWAY_LOCATIONS`
+- `CANDRONEX_SLICE_FLYWAY_LOCATIONS`
+- `CANDRONEX_FLOTTE_FLYWAY_LOCATIONS`
+
+On peut identifier la provenance en lisant `flyway_schema_history`.
+La base Commande de la Saga a `V3__outbox.sql`, la base Slice a
+`V2__activation_outbox.sql` et la base Flotte a `V3__projection_kafka.sql`.
+Le chemin historique conserve leurs scripts et ajoute les colonnes de `main`
+aux versions libres. Conserver le chemin choisi pour chaque base.
+
+### Vue des processus (Arc42 §6)
+
+```mermaid
+sequenceDiagram
+    participant B2B
+    participant Commande
+    participant Kafka
+    participant Slice
+    participant Open5GS
+    participant Flotte
+    B2B->>Commande: UC-17, clé d’idempotence
+    Commande-->>B2B: 202 après commit commande + Outbox
+    Commande->>Kafka: CommandeAcceptee
+    Kafka->>Slice: Activation par élément
+    Kafka->>Flotte: Création de la projection
+    Slice->>Open5GS: Provisionnement
+    Open5GS-->>Slice: Résultat réseau
+    Slice->>Kafka: Résultat via Outbox
+    Kafka->>Commande: État élément et fin de flotte
+    Kafka->>Flotte: Révision de configuration
+    Note over Open5GS,Flotte: UC-18, démarrage individuel séparé
+    Open5GS->>Kafka: Confirmation PDU via la sonde
+    Kafka->>Flotte: État de la session réseau
+    B2B->>Flotte: UC-19, progression et disponibilité
+```
+
+UC-10 ne cible que les échecs observés et revérifie le réseau. UC-15 enregistre
+une annulation durable. Si la configuration a déjà été confirmée, Slice retire
+le profil sauf si une autre association en dépend ou si le réseau refuse le
+retrait. Après interruption, Slice distingue une configuration présente,
+absente ou indéterminée. Les écritures métier et Outbox sont transactionnelles.
+Les doublons après livraison sont filtrés par les Inbox et les révisions.
+
+Pour activer le suivi PDU, démarrer le profil Compose `events` avec
+`CANDRONEX_PDU_ENABLED=true`. Fleet lit le topic de la sonde sur son courtier
+séparé. La sonde publie un identifiant et un début de session pour chaque DNN.
+La jointure s’effectue avec l’empreinte du profil configuré, obtenue de Slice,
+dans le suivi déjà isolé par client. Les anciens résultats sans empreinte
+restent consultables avec une connectivité inconnue. Les dates d’observation
+et de projection de la connectivité sont exposées séparément.

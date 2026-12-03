@@ -2,12 +2,16 @@ package ca.ets.log430.candronex.slice.application;
 
 import ca.ets.log430.candronex.commun.domaine.ClientId;
 import ca.ets.log430.candronex.slice.domain.*;
+import ca.ets.log430.candronex.slice.domain.ServiceId;
+import ca.ets.log430.candronex.slice.domain.EtatService;
 
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
+
+
 
 /** Adaptateur de test branché sur le port ServiceRepository. */
 class ServiceRepositoryEnMemoire implements ServiceRepository {
@@ -23,6 +27,11 @@ class ServiceRepositoryEnMemoire implements ServiceRepository {
 
     @Override
     public void sauvegarder(Service service) { services.put(service.id(), service); }
+
+    @Override
+    public void sauvegarderAvecResultat(Service service) {
+        sauvegarder(service);
+    }
 
     @Override
     public Optional<Service> trouver(ServiceId id) { return Optional.ofNullable(services.get(id)); }
@@ -42,5 +51,18 @@ class ServiceRepositoryEnMemoire implements ServiceRepository {
         return services.values().stream()
                 .filter(s -> s.appartientA(clientId) && s.origine().commandeId().equals(commandeId))
                 .toList();
+    }
+
+    @Override
+    public synchronized boolean prendreEnChargeSiEnAttente(ServiceId id) {
+        var service = trouver(id).orElse(null);
+
+        if (service == null || service.etat() != EtatService.EN_ATTENTE) {
+            return false;
+        }
+
+        service.demarrerActivation();
+        sauvegarder(service);
+        return true;
     }
 }

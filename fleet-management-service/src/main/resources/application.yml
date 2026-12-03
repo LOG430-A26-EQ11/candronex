@@ -18,6 +18,14 @@ spring:
           issuer-uri: ${JWT_ISSUER:http://localhost:8081/realms/candronex}
           # Audience attendue (aud) : un jeton émis pour une autre API est refusé
           audiences: candronex-api
+  kafka:
+    bootstrap-servers: ${KAFKA_BOOTSTRAP_SERVERS:localhost:29092}
+    consumer:
+      auto-offset-reset: earliest
+      key-deserializer: org.apache.kafka.common.serialization.StringDeserializer
+      value-deserializer: org.apache.kafka.common.serialization.StringDeserializer
+    listener:
+      concurrency: ${KAFKA_LISTENER_CONCURRENCY:12}
   jpa:
     hibernate:
       ddl-auto: validate      # Flyway crée le schéma ; Hibernate vérifie seulement
@@ -38,3 +46,11 @@ management:
 logging:
   pattern:
     level: "%5p [fleet-management-service] [corr=%X{correlationId:-}] [commandeId=%X{commandeId:-}]"
+
+# Le flux Kafka est optionnel pour les tests et l'exécution du service seul.
+candronex:
+  kafka:
+    consumer-enabled: ${CANDRONEX_FLEET_KAFKA_ENABLED:false}
+    commande-topic: ${CANDRONEX_FLEET_COMMANDE_TOPIC:candronex.commande.v1}
+    activation-topic: ${CANDRONEX_FLEET_ACTIVATION_TOPIC:candronex.activation.v1}
+    projection-retry-ms: ${CANDRONEX_FLEET_RETRY_MS:2000}

@@ -2,6 +2,7 @@ package ca.ets.log430.candronex.slice.adapter.out.reseau;
 
 import ca.ets.log430.candronex.slice.domain.ConfigurationSlice;
 import ca.ets.log430.candronex.slice.domain.IdentiteReseau;
+import ca.ets.log430.candronex.slice.domain.EtatConfigurationReseau;
 import ca.ets.log430.candronex.slice.domain.NetworkProvisioningPort;
 import ca.ets.log430.candronex.slice.domain.ResultatProvisionnement;
 import org.slf4j.Logger;
@@ -118,6 +119,52 @@ public class Open5GSAdapter implements NetworkProvisioningPort {
         }
         return creerSliceSessionProtegee(abonne, configuration, specification);
     }
+
+    @Override
+    public EtatConfigurationReseau verifier(IdentiteReseau abonne, ConfigurationSlice configuration) {
+        try {
+            return trouverSlice(abonne, configuration).isPresent()
+                    ? EtatConfigurationReseau.APPLIQUEE : EtatConfigurationReseau.ABSENTE;
+        } catch (RestClientException | IllegalStateException e) {
+            return EtatConfigurationReseau.INDETERMINEE;
+        }
+    }
+
+    @Override
+    public ResultatProvisionnement retirer(IdentiteReseau abonne, ConfigurationSlice configuration) {
+        try {
+            Optional<String> id = trouverSlice(abonne, configuration);
+            if (id.isPresent()) {
+                client.delete().uri("/slice/{id}", id.get()).retrieve().toBodilessEntity();
+            }
+            return ResultatProvisionnement.succes();
+        } catch (HttpClientErrorException.NotFound e) {
+            return ResultatProvisionnement.succes();
+        } catch (HttpClientErrorException.Conflict e) {
+            return ResultatProvisionnement.echec("Le simulateur refuse le retrait : v?rifier la session de la slice");
+        } catch (RestClientException | IllegalStateException e) {
+            return ResultatProvisionnement.indetermine("Retrait Open5GS non confirm? : " + e.getMessage());
+        }
+    }
+
+    private Optional<String> trouverSlice(IdentiteReseau abonne, ConfigurationSlice configuration) {
+        SpecificationDto specification = specificationPour(configuration)
+                .orElseThrow(() -> new IllegalStateException("Sp?cification absente du catalogue Open5GS"));
+        if (!ecarts(configuration, specification).isEmpty()) {
+            throw new IllegalStateException("Sp?cification incompatible avec le catalogue Open5GS");
+        }
+        List<SliceDto> slices = client.get()
+                .uri(builder -> builder.path("/slice").queryParam("drone", abonne.imsi())
+                        .queryParam("sliceSpecification", specification.name()).build())
+                .retrieve().body(new ParameterizedTypeReference<List<SliceDto>>() {});
+        if (slices == null || slices.size() > 1
+                || (!slices.isEmpty() && (slices.get(0).id() == null || slices.get(0).id().isBlank()))) {
+            throw new IllegalStateException("R?ponse ambigu? lors de la recherche de la slice");
+        }
+        return slices.stream().map(SliceDto::id).findFirst();
+    }
+
+    private record SliceDto(String id) {}
 
     private ResultatProvisionnement creerSliceSessionProtegee(IdentiteReseau abonne, ConfigurationSlice configuration,
                                                              String specification) {

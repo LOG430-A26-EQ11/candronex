@@ -16,6 +16,10 @@
     <description>Contextes Gestion des commandes et Catalogue — UC-04</description>
 
     <dependencies>
+        <dependency>
+            <groupId>io.opentelemetry</groupId>
+            <artifactId>opentelemetry-api</artifactId>
+        </dependency>
         <!-- Adaptateur d'entrée : API REST -->
         <dependency>
             <groupId>org.springframework.boot</groupId>
@@ -79,6 +83,13 @@
             <artifactId>spring-security-test</artifactId>
             <scope>test</scope>
         </dependency>
+
+        <!-- Communication événementielle avec Kafka -->
+        <dependency>
+            <groupId>org.springframework.kafka</groupId>
+            <artifactId>spring-kafka</artifactId>
+        </dependency>
+
     </dependencies>
 
     <build>

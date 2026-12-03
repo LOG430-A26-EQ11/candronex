@@ -89,7 +89,9 @@ class SliceRestAdapter implements ActivationPort {
         return switch (etatService) {
             case "EN_ATTENTE", "EN_ACTIVATION" -> EtatElement.EN_COURS;
             case "ACTIF" -> EtatElement.ACTIF;
-            case "ECHEC", "ECHEC_INDETERMINE" -> EtatElement.ECHEC;
+            case "ECHEC", "ECHEC_INDETERMINE", "ECHEC_COMPENSATION" -> EtatElement.ECHEC;
+            case "ANNULE" -> EtatElement.ANNULE;
+            case "COMPENSE" -> EtatElement.COMPENSE;
             default -> throw new IllegalStateException("État de service inconnu : " + etatService);
         };
     }

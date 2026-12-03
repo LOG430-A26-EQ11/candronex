@@ -11,6 +11,9 @@ public record SuiviFlotteResponse(
         String etatOrdre,
         long versionProjection,
         Instant misAJourLe,
+        Instant acceptedAt,
+        Instant firstConfiguredAt,
+        Instant completedAt,
         Map<String, Long> compteursConfiguration,
         double progressionConfigurationPourcent,
         long nombreDronesConnectes,
@@ -24,11 +27,21 @@ public record SuiviFlotteResponse(
     public record DroneSuivi(
             String droneId,
             boolean pret,
-            List<ServiceSuivi> services) {}
+            List<ServiceSuivi> services) {
+        @com.fasterxml.jackson.annotation.JsonProperty("etatDisponibilite")
+        public String etatDisponibilite() {
+            return pret ? "READY" : "NOT_READY";
+        }
+    }
 
     public record ServiceSuivi(
             String typeService,
             String etatConfiguration,
             String etatConnectivite,
-            String erreur) {}
+            String erreur,
+            Instant configuredAt,
+            Instant completedAt,
+            UUID sessionId,
+            Instant connectiviteObserveeLe,
+            Instant connectiviteProjeteeLe) {}
 }

@@ -40,6 +40,17 @@ class SessionTrackerTest(unittest.TestCase):
         self.assertEqual(events[0]["pduSessionId"], 2)
         self.assertEqual(tracker.snapshot(), {})
 
+    def test_ancienne_fermeture_ne_retirera_pas_la_nouvelle_session(self):
+        tracker = SessionTracker(SLICES)
+        ancienne = tracker.on_line(EST_CMD)[0]
+        recente = tracker.on_line(EST_CMD.replace("10.45.0.2", "10.45.0.3"))[0]
+        self.assertNotEqual(ancienne["sessionId"], recente["sessionId"])
+        self.assertNotIn("sessionId", tracker.on_line(REL_CMD)[0])
+        self.assertEqual(tracker.snapshot()[recente["supi"]]["dronecmd"], "10.45.0.3")
+        fermeture = tracker.on_line(REL_CMD.replace("10.45.0.2", "10.45.0.3"))[0]
+        self.assertEqual(fermeture["sessionId"], recente["sessionId"])
+        self.assertEqual(fermeture["sessionStartedAt"], recente["sessionStartedAt"])
+
     def test_ignore_les_autres_lignes_et_les_couleurs(self):
         tracker = SessionTracker(SLICES)
         self.assertEqual(tracker.on_line("[smf] INFO: [Added] Number of SMF-Sessions is now 1"), [])

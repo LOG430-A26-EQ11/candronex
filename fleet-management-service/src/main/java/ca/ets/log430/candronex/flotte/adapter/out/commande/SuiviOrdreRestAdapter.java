@@ -44,7 +44,7 @@ public class SuiviOrdreRestAdapter {
             // La version zéro désigne une lecture REST de référence, hors projection événementielle.
             Instant luLe = Instant.now();
             return ordre.elements().stream()
-                    .map(element -> new LigneSuivi(ordre.etat(), 0, luLe, element.droneId(), element.typeService(),
+                    .map(element -> new LigneSuivi(ordre.etat(), 0, ordre.elements().size(), luLe, element.droneId(), element.typeService(),
                             element.etat().configuration, "UNKNOWN",
                             element.etat() == EtatElement.ECHEC ? "PROVISIONNEMENT_ECHOUE" : null))
                     .toList();

@@ -206,4 +206,23 @@ class Open5GSAdapterTest {
         reseau.appliquer(ABONNE, C2);
         simulateur.verify();
     }
+    @Test
+    void verifiePuisRetireUneSliceSansOuvrirDeSession() {
+        catalogue();
+        String recherche = URL + "/slice?drone=208930000000150&sliceSpecification=commande-controle";
+        String cible = "[{\"id\":\"slice-150-c2\"}]";
+        simulateur.expect(requestTo(recherche)).andExpect(method(HttpMethod.GET))
+                .andRespond(withSuccess(cible, MediaType.APPLICATION_JSON));
+        simulateur.expect(requestTo(recherche)).andExpect(method(HttpMethod.GET))
+                .andRespond(withSuccess(cible, MediaType.APPLICATION_JSON));
+        simulateur.expect(requestTo(URL + "/slice/slice-150-c2")).andExpect(method(HttpMethod.DELETE))
+                .andRespond(withStatus(HttpStatus.NO_CONTENT));
+        simulateur.expect(requestTo(recherche)).andRespond(withSuccess("[]", MediaType.APPLICATION_JSON));
+
+        assertThat(reseau.verifier(ABONNE, C2))
+                .isEqualTo(ca.ets.log430.candronex.slice.domain.EtatConfigurationReseau.APPLIQUEE);
+        assertThat(reseau.retirer(ABONNE, C2).issue()).isEqualTo(Issue.SUCCES);
+        assertThat(reseau.retirer(ABONNE, C2).issue()).isEqualTo(Issue.SUCCES);
+        simulateur.verify();
+    }
 }

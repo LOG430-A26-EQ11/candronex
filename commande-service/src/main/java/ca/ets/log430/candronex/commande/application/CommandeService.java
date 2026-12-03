@@ -9,6 +9,7 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.slf4j.MDC;
 import org.springframework.stereotype.Service;
+import org.springframework.beans.factory.annotation.Value;
 
 import java.time.Clock;
 import java.time.Instant;
@@ -36,6 +37,9 @@ public class CommandeService {
     private final CatalogueFacade catalogueFacade;
     private final ActivationPort activation;
     private final Clock horloge;
+
+    @Value("${candronex.activation.mode:REST}")
+    private String modeActivation = "REST";
 
     public CommandeService(CommandeRepository commandeRepository,
                            VerificationDronePort verificationDrone,
@@ -72,8 +76,9 @@ public class CommandeService {
 
         List<PasserCommandeCommand.Element> demandes = construireElements.get();
 
+        Set<DroneId> dronesVerifies = new java.util.HashSet<>();
         List<ElementCommande> elements = demandes.stream()
-                .map(demande -> creerElement(clientId, demande))
+                .map(demande -> creerElement(clientId, demande, dronesVerifies))
                 .toList();
 
         Commande nouvelle = Commande.creer(clientId, cle, elements, flotteId, submittedAt, horloge.instant());
@@ -86,7 +91,10 @@ public class CommandeService {
         log.info("[application] commande créée commandeId={} elements={} etat={}",
                 nouvelle.id().valeur(), elements.size(), nouvelle.etat());
 
-        demanderActivations(nouvelle);   // UC-06, après l'enregistrement : la commande existe même si slice est indisponible
+        if ("REST".equalsIgnoreCase(modeActivation)) {
+            demanderActivations(nouvelle);   // UC-06, après l'enregistrement : la commande existe même si slice est indisponible
+        }
+
         return new ResultatCommande(nouvelle, true);
     }
 
@@ -108,7 +116,11 @@ public class CommandeService {
             throw new CleIdempotenceReutiliseeException();
         }
         log.info("[application] rejeu détecté, commande existante commandeId={}", existante.id().valeur());
-        demanderActivations(existante);
+
+        if ("REST".equalsIgnoreCase(modeActivation)) {
+            demanderActivations(existante);
+        }
+
         return new ResultatCommande(existante, false);
     }
 
@@ -144,15 +156,18 @@ public class CommandeService {
         commande.refleterEtatsDesServices(etats);
     }
 
-    private ElementCommande creerElement(ClientId clientId, PasserCommandeCommand.Element demande) {
+    private ElementCommande creerElement(ClientId clientId, PasserCommandeCommand.Element demande,
+                                          Set<DroneId> dronesVerifies) {
         DroneId droneId = new DroneId(demande.droneId());
         TypeService type = new TypeService(demande.typeService());
 
         // Flux 2a et 2b : le drone doit exister, appartenir au client et être actif (drone-service)
-        DroneVerifie drone = verificationDrone.verifier(clientId, droneId)
-                .orElseThrow(() -> new DroneNonTrouveException(droneId));
-        if (!drone.estActif()) {
-            throw new DroneNonEligibleException(droneId, drone.statut());
+        if (!"KAFKA".equalsIgnoreCase(modeActivation) || dronesVerifies.add(droneId)) {
+            DroneVerifie drone = verificationDrone.verifier(clientId, droneId)
+                    .orElseThrow(() -> new DroneNonTrouveException(droneId));
+            if (!drone.estActif()) {
+                throw new DroneNonEligibleException(droneId, drone.statut());
+            }
         }
 
         // Flux 3a : le service doit exister ; ses caractéristiques sont COPIÉES (figées)
@@ -180,6 +195,7 @@ public class CommandeService {
         Commande commande = commandeRepository.trouver(new ClientId(clientId), id)
                 .filter(resultat -> flotteId == null || flotteId.equals(resultat.flotteId()))
                 .orElseThrow(() -> new CommandeIntrouvableException(id));
+        if ("KAFKA".equalsIgnoreCase(modeActivation)) return commande;
         activation.etatsDesElements(commande.clientId(), commande.id())
                 .ifPresentOrElse(commande::refleterEtatsDesServices,
                         () -> log.warn("[application] inventaire indisponible : état des éléments non actualisé commandeId={}",

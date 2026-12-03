@@ -1,0 +1,1 @@
+ALTER TABLE flotte ADD COLUMN version_composition BIGINT NOT NULL DEFAULT 1;
