@@ -107,6 +107,19 @@
       "attributes": {
         "access.token.lifespan": "5"
       }
+    },
+    {
+      "clientId": "slice-service",
+      "name": "CanDroneX - Slice Service",
+      "description": "Compte technique pour l'activation evenementielle Kafka",
+      "enabled": true,
+      "publicClient": false,
+      "clientAuthenticatorType": "client-secret",
+      "secret": "${SLICE_SERVICE_CLIENT_SECRET}",
+      "serviceAccountsEnabled": true,
+      "standardFlowEnabled": false,
+      "directAccessGrantsEnabled": false,
+      "defaultClientScopes": ["candronex-api-audience"]
     }
   ],
   "users": [

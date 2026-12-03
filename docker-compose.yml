@@ -14,6 +14,7 @@ services:
       INSPECTRA_DEMO_SECRET: ${INSPECTRA_DEMO_SECRET}
       AEROTECH_DEMO_SECRET: ${AEROTECH_DEMO_SECRET}
       JETON_COURT_SECRET: ${JETON_COURT_SECRET}
+      SLICE_SERVICE_CLIENT_SECRET: ${SLICE_SERVICE_CLIENT_SECRET}
     volumes:
       - ./keycloak/realm-candronex.json:/opt/keycloak/data/import/realm-candronex.json:ro
     ports:
