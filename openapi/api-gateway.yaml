@@ -542,6 +542,7 @@ components:
       properties:
         droneId: { type: string }
         pret: { type: boolean }
+        etatDisponibilite: { type: string, enum: [READY, NOT_READY] }
         services:
           type: array
           items: { $ref: "#/components/schemas/ServiceSuivi" }
@@ -555,6 +556,9 @@ components:
         erreur: { type: [string, "null"] }
         configuredAt: { type: [string, "null"], format: date-time }
         completedAt: { type: [string, "null"], format: date-time }
+        sessionId: { type: [string, "null"], format: uuid }
+        connectiviteObserveeLe: { type: [string, "null"], format: date-time }
+        connectiviteProjeteeLe: { type: [string, "null"], format: date-time }
   securitySchemes:
     keycloak:
       type: oauth2

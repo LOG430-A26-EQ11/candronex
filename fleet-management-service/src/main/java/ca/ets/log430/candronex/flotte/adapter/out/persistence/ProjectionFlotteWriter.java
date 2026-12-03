@@ -71,13 +71,13 @@ public class ProjectionFlotteWriter {
     @Transactional
     public void enregistrerResultat(UUID eventId, UUID commandeId, UUID elementId,
                                     String clientId, String etatBrut, String erreur, long revision) {
-        enregistrerResultat(eventId, commandeId, elementId, clientId, etatBrut, erreur, revision, null, null);
+        enregistrerResultat(eventId, commandeId, elementId, clientId, etatBrut, erreur, revision, null, null, null, null);
     }
 
     @Transactional
     public void enregistrerResultat(UUID eventId, UUID commandeId, UUID elementId, String clientId,
                                     String etatBrut, String erreur, long revision,
-                                    Instant configuredAt, Instant completedAt) {
+                                    Instant configuredAt, Instant completedAt, String empreinte, String dnn) {
         verrouillerOrdre(commandeId);
         String etat = switch (etatBrut) {
             case "EN_ACTIVATION" -> "CONFIGURING";
@@ -91,10 +91,10 @@ public class ProjectionFlotteWriter {
         };
         int nouveau = jdbc.update("""
                 INSERT INTO suivi_evenement_activation
-                    (event_id, commande_id, element_id, client_id, etat_configuration, erreur, revision_resultat, configured_at, completed_at)
-                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+                    (event_id, commande_id, element_id, client_id, etat_configuration, erreur, revision_resultat, configured_at, completed_at, empreinte_reseau, dnn)
+                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
                 ON CONFLICT (event_id) DO NOTHING
-                """, eventId, commandeId, elementId, clientId, etat, erreur, revision, sqlDate(configuredAt), sqlDate(completedAt));
+                """, eventId, commandeId, elementId, clientId, etat, erreur, revision, sqlDate(configuredAt), sqlDate(completedAt), empreinte, dnn);
         if (nouveau == 0) return;
         if (appliquerEnAttente(commandeId) > 0) recalculer(commandeId);
     }
@@ -123,7 +123,7 @@ public class ProjectionFlotteWriter {
 
     private int appliquerEnAttente(UUID commandeId) {
         var resultats = jdbc.query("""
-                SELECT event_id, element_id, client_id, etat_configuration, erreur, revision_resultat, configured_at, completed_at
+                SELECT event_id, element_id, client_id, etat_configuration, erreur, revision_resultat, configured_at, completed_at, empreinte_reseau, dnn
                 FROM suivi_evenement_activation
                 WHERE commande_id = ? AND applique = FALSE
                 ORDER BY recu_le, event_id
@@ -134,7 +134,8 @@ public class ProjectionFlotteWriter {
                 rs.getString("etat_configuration"),
                 rs.getString("erreur"), rs.getLong("revision_resultat"),
                 rs.getObject("configured_at", OffsetDateTime.class),
-                rs.getObject("completed_at", OffsetDateTime.class)), commandeId);
+                rs.getObject("completed_at", OffsetDateTime.class),
+                rs.getString("empreinte_reseau"), rs.getString("dnn")), commandeId);
         int appliques = 0;
         for (ResultatEnAttente r : resultats) {
             int existe = jdbc.queryForObject("""
@@ -145,10 +146,10 @@ public class ProjectionFlotteWriter {
             if (existe == 0) continue;  // Message en avance : sera rattrapé après l'ordre.
             int modifie = jdbc.update("""
                     UPDATE suivi_service_drone SET etat_configuration = ?, erreur = ?, revision_resultat = ?,
-                        configured_at = ?, completed_at = ?,
+                        configured_at = ?, completed_at = ?, empreinte_reseau = ?, dnn = ?,
                         etat_connectivite = CASE WHEN ? IN ('CANCELLED','COMPENSATED','COMPENSATION_FAILED') THEN 'UNKNOWN' ELSE etat_connectivite END
                     WHERE ordre_id = ? AND element_id = ? AND revision_resultat < ?
-                    """, r.etat(), r.erreur(), r.revision(), r.configuredAt(), r.completedAt(), r.etat(), commandeId, r.elementId(), r.revision());
+                    """, r.etat(), r.erreur(), r.revision(), r.configuredAt(), r.completedAt(), r.empreinte(), r.dnn(), r.etat(), commandeId, r.elementId(), r.revision());
             jdbc.update("UPDATE suivi_evenement_activation SET applique = TRUE WHERE event_id = ?", r.eventId());
             appliques += modifie;
         }
@@ -184,5 +185,5 @@ public class ProjectionFlotteWriter {
     }
 
     private record ResultatEnAttente(UUID eventId, UUID elementId, String clientId,
-                                     String etat, String erreur, long revision, OffsetDateTime configuredAt, OffsetDateTime completedAt) {}
+                                     String etat, String erreur, long revision, OffsetDateTime configuredAt, OffsetDateTime completedAt, String empreinte, String dnn) {}
 }

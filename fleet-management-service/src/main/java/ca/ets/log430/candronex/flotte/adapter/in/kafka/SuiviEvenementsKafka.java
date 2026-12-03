@@ -60,7 +60,8 @@ public class SuiviEvenementsKafka {
             projection.enregistrerResultat(UUID.fromString(e.path("eventId").asText()),
                     UUID.fromString(e.path("commandeId").asText()), UUID.fromString(e.path("elementId").asText()),
                     e.path("clientId").asText(), e.path("etatConfiguration").asText(),
-                    e.path("erreur").isNull() ? null : e.path("erreur").asText(), e.path("revision").asLong(), date(e, "activatedAt"), date(e, "completedAt"));
+                    e.path("erreur").isNull() ? null : e.path("erreur").asText(), e.path("revision").asLong(), date(e, "activatedAt"), date(e, "completedAt"),
+                    e.path("empreinteReseau").asText(null), e.path("dnn").asText(null));
             return;
         }
         projection.enregistrerResultat(

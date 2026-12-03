@@ -108,6 +108,7 @@ public class ActivationService {
             log.info("[application] activation démarrée serviceId={} snssai={}",
                     service.id().valeur(), service.configuration().snssai());
 
+            if (dejaPrisEnCharge && cycle != null) cycle.associerIdentite(id, abonne.get());
             ResultatProvisionnement resultat = reseau.appliquer(abonne.get(), service.configuration());
 
             // Étapes 6-7 : traduire la réponse du réseau en transition d'état

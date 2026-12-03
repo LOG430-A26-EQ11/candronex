@@ -9,6 +9,11 @@
     "kafka": {
       "host": "kafka:19092",
       "protocol": "kafka"
+    },
+    "simulateur": {
+      "host": "kafka:19092",
+      "protocol": "kafka",
+      "description": "Courtier du profil events de la sonde Open5GS."
     }
   },
   "channels": {
@@ -58,6 +63,19 @@
         },
         "ServiceCompensationEchouee": {
           "$ref": "#/components/messages/ServiceCompensationEchouee"
+        }
+      }
+    },
+    "connectivitePdu": {
+      "address": "pdu-session-events",
+      "servers": [
+        {
+          "$ref": "#/servers/simulateur"
+        }
+      ],
+      "messages": {
+        "PduSessionObservee": {
+          "$ref": "#/components/messages/PduSessionObservee"
         }
       }
     }
@@ -203,6 +221,17 @@
           "$ref": "#/channels/activation/messages/ServiceCompensationEchouee"
         }
       ]
+    },
+    "observerConnectivitePdu": {
+      "action": "receive",
+      "channel": {
+        "$ref": "#/channels/connectivitePdu"
+      },
+      "messages": [
+        {
+          "$ref": "#/channels/connectivitePdu/messages/PduSessionObservee"
+        }
+      ]
     }
   },
   "components": {
@@ -296,6 +325,13 @@
         "contentType": "application/json",
         "payload": {
           "$ref": "./schemas/FleetConfigurationCancelled.json"
+        }
+      },
+      "PduSessionObservee": {
+        "name": "PduSessionObservee",
+        "contentType": "application/json",
+        "payload": {
+          "$ref": "./schemas/PduSessionObservee.json"
         }
       }
     }

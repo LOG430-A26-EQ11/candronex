@@ -38,12 +38,17 @@ public class ActivationOutboxWriter {
         var evenement = ResultatActivationPayload.depuis(service, eventId);
 
         try {
-            jdbc.update("UPDATE service SET revision_resultat=revision_resultat+1 WHERE id=?", service.id().valeur());
-            Long revision = jdbc.queryForObject("SELECT revision_resultat FROM service WHERE id=?", Long.class, service.id().valeur());
+            var etatPersistant = jdbc.queryForMap("""
+                    UPDATE service SET revision_resultat=revision_resultat+1 WHERE id=?
+                    RETURNING revision_resultat, tentative, empreinte_reseau
+                    """, service.id().valeur());
             com.fasterxml.jackson.databind.node.ObjectNode corps = mapper.valueToTree(evenement);
-            corps.put("revision", revision);
-            corps.put("tentative", jdbc.queryForObject("SELECT tentative FROM service WHERE id=?",
-                    Integer.class, service.id().valeur()));
+            corps.put("revision", ((Number) etatPersistant.get("revision_resultat")).longValue());
+            corps.put("tentative", ((Number) etatPersistant.get("tentative")).intValue());
+            if (service.etat() == ca.ets.log430.candronex.slice.domain.EtatService.ACTIF) {
+                corps.put("empreinteReseau", (String) etatPersistant.get("empreinte_reseau"));
+                corps.put("dnn", service.configuration().dnn());
+            }
             corps.put("eventType", eventType);
             corps.put("schemaVersion", 1);
             corps.put("traceId", org.slf4j.MDC.get("traceId"));

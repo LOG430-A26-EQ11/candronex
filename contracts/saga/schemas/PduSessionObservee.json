@@ -1,0 +1,46 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "PduSessionObservee",
+  "type": "object",
+  "required": [
+    "eventId",
+    "event",
+    "timeStamp",
+    "sessionStartedAt",
+    "sessionId",
+    "supi",
+    "dnn"
+  ],
+  "properties": {
+    "eventId": {
+      "type": "string",
+      "format": "uuid"
+    },
+    "event": {
+      "enum": [
+        "PDU_SES_EST",
+        "PDU_SES_REL"
+      ]
+    },
+    "timeStamp": {
+      "type": "string",
+      "format": "date-time"
+    },
+    "sessionStartedAt": {
+      "type": "string",
+      "format": "date-time"
+    },
+    "sessionId": {
+      "type": "string",
+      "format": "uuid"
+    },
+    "supi": {
+      "type": "string",
+      "pattern": "^(imsi-)?[0-9]{15}$"
+    },
+    "dnn": {
+      "type": "string",
+      "pattern": "^[A-Za-z0-9.-]{1,100}$"
+    }
+  }
+}

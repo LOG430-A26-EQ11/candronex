@@ -63,6 +63,7 @@ class SessionTracker:
         self.slices = slices
         self.source = source
         self.sessions = {}  # supi -> {dnn: ipv4}
+        self.identities = {}  # (SUPI, DNN) -> confirmation de session
         self.lock = threading.Lock()
 
     def on_line(self, line):
@@ -84,7 +85,10 @@ class SessionTracker:
             first = not drone
             drone[dnn] = ipv4
             active = sorted(drone)
-        events = [self._event("PDU_SES_EST", supi, dnn=dnn, ueIpv4Addr=ipv4 or None)]
+            session = {"sessionId": str(uuid.uuid4()), "sessionStartedAt":
+                       datetime.now(timezone.utc).isoformat(timespec="microseconds")}
+            self.identities[supi, dnn] = session
+        events = [self._event("PDU_SES_EST", supi, dnn=dnn, ueIpv4Addr=ipv4 or None, **session)]
         if first:
             events.append(self._event("DRONE_ACTIVATED", supi, activeDnns=active))
         return events
@@ -93,13 +97,15 @@ class SessionTracker:
         supi, dnn = m["supi"], m["dnn"]
         with self.lock:
             drone = self.sessions.get(supi, {})
-            known = dnn in drone
-            drone.pop(dnn, None)
+            known = dnn in drone and drone[dnn] == m["ipv4"]
+            session = self.identities.pop((supi, dnn), {}) if known else {}
+            if known:
+                drone.pop(dnn)
             last = known and not drone
             if not drone:
                 self.sessions.pop(supi, None)
         events = [self._event("PDU_SES_REL", supi, dnn=dnn, ueIpv4Addr=m["ipv4"] or None,
-                              pduSessionId=int(m["psi"]))]
+                              pduSessionId=int(m["psi"]), **session)]
         if last:
             events.append(self._event("DRONE_DEACTIVATED", supi, activeDnns=[]))
         return events
@@ -112,7 +118,7 @@ class SessionTracker:
         event = {
             "eventId": str(uuid.uuid4()),
             "event": name,
-            "timeStamp": datetime.now(timezone.utc).isoformat(timespec="milliseconds").replace("+00:00", "Z"),
+            "timeStamp": datetime.now(timezone.utc).isoformat(timespec="microseconds").replace("+00:00", "Z"),
             "supi": supi,
             "source": self.source,
         }

@@ -35,6 +35,12 @@ public class JpaServiceRepository implements ServiceRepository, CycleVieActivati
     }
 
     @Override
+    public void associerIdentite(ServiceId service, IdentiteReseau identite) {
+        jdbc.update("UPDATE service SET empreinte_reseau=encode(sha256(convert_to(?, 'UTF8')), 'hex') WHERE id=?",
+                identite.imsi(), service.valeur());
+    }
+
+    @Override
     public void verrouillerDrone(Service service) {
         jdbc.queryForList("SELECT pg_advisory_xact_lock(hashtextextended(?, 0))",
                 service.clientId().valeur() + "/" + service.droneId().valeur());

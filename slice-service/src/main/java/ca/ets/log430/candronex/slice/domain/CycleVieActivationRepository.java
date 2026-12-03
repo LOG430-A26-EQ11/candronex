@@ -6,6 +6,7 @@ import java.time.Instant;
 
 public interface CycleVieActivationRepository {
     Service verrouiller(ServiceId id);
+    void associerIdentite(ServiceId service, IdentiteReseau identite);
     void verrouillerDrone(Service service);
     void incrementerTentative(ServiceId id);
     boolean enregistrerEvenement(UUID eventId, UUID elementId);

@@ -122,7 +122,7 @@ services:
       retries: 10
 
   fleet-management-service:
-    networks: [public, donnees-flotte, observabilite]
+    networks: [public, donnees-flotte, observabilite, open5gs]
     build:
       context: .
       dockerfile: fleet-management-service/Dockerfile
@@ -135,6 +135,7 @@ services:
       SPRING_DATASOURCE_URL: jdbc:postgresql://flotte-db:5432/flotte
       SPRING_FLYWAY_LOCATIONS: ${CANDRONEX_FLOTTE_FLYWAY_LOCATIONS:-classpath:db/migration}
       KAFKA_BOOTSTRAP_SERVERS: kafka-saga:19092
+      CANDRONEX_PDU_ENABLED: ${CANDRONEX_PDU_ENABLED:-false}
       CANDRONEX_FLEET_KAFKA_ENABLED: "true"
       CANDRONEX_FLEET_COMMANDE_TOPIC: candronex.commande.charge192.parservice.v1
       KAFKA_LISTENER_CONCURRENCY: "12"
@@ -237,9 +238,9 @@ services:
       KAFKA_BOOTSTRAP_SERVERS: kafka-saga:19092
       CANDRONEX_KAFKA_CONSUMER_ENABLED: "true"
       CANDRONEX_KAFKA_TOPIC: candronex.commande.charge192.parservice.v1
-      KAFKA_LISTENER_CONCURRENCY: "192"
+      KAFKA_LISTENER_CONCURRENCY: "${SLICE_KAFKA_CONCURRENCY:-24}"
       SPRING_KAFKA_CONSUMER_AUTO_OFFSET_RESET: earliest
-      SPRING_DATASOURCE_HIKARI_MAXIMUM_POOL_SIZE: "32"
+      SPRING_DATASOURCE_HIKARI_MAXIMUM_POOL_SIZE: "${SLICE_DB_POOL_SIZE:-64}"
       SPRING_DATASOURCE_HIKARI_MINIMUM_IDLE: "4"
       CANDRONEX_ACTIVATION_OUTBOX_ENABLED: "true"
       CANDRONEX_ACTIVATION_OUTBOX_TOPIC: candronex.activation.v1

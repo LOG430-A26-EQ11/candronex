@@ -88,7 +88,8 @@ final class SuiviFlotteMapper {
                             ligne.typeService(),
                             ligne.etatConfiguration(),
                             ligne.etatConnectivite(),
-                            ligne.erreur(), ligne.configuredAt(), ligne.completedAt()));
+                            ligne.erreur(), ligne.configuredAt(), ligne.completedAt(), ligne.sessionId(),
+                            ligne.connectiviteObserveeLe(), ligne.connectiviteProjeteeLe()));
         }
 
         return servicesParDrone.entrySet().stream()

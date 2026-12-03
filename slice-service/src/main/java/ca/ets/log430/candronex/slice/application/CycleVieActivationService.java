@@ -56,6 +56,10 @@ public class CycleVieActivationService {
         } finally { MDC.remove("commandeId"); }
     }
 
+    public void associerIdentite(ServiceId service, IdentiteReseau identite) {
+        cycle.associerIdentite(service, identite);
+    }
+
     @Transactional
     public void terminerActivationInitiale(ServiceId id, Runnable activation) {
         Service service = cycle.verrouiller(id);
@@ -84,6 +88,7 @@ public class CycleVieActivationService {
         if (abonne.isEmpty()) s.marquerIndetermine("Drone introuvable ou non actif : état réseau non vérifiable", horloge.instant());
         else {
             // Vérifier même après un échec certain : le processus a pu mourir après un effet réseau.
+            cycle.associerIdentite(s.id(), abonne.get());
             switch (reseau.verifier(abonne.get(), s.configuration())) {
                 case APPLIQUEE -> s.confirmerActivation(horloge.instant());
                 case ABSENTE -> terminer(s, reseau.appliquer(abonne.get(), s.configuration()));
@@ -126,13 +131,18 @@ public class CycleVieActivationService {
         try {
             var abonne = identites.resoudre(s.clientId(), s.droneId());
             if (abonne.isEmpty()) s.marquerIndetermine("Identité introuvable après interruption", horloge.instant());
-            else switch (reseau.verifier(abonne.get(), s.configuration())) {
+            else switch (verifierApresInterruption(s, abonne.get())) {
                 case APPLIQUEE -> s.confirmerActivation(horloge.instant());
                 case ABSENTE -> terminer(s, reseau.appliquer(abonne.get(), s.configuration()));
                 case INDETERMINEE -> s.marquerIndetermine("État réseau inconnu après interruption", horloge.instant());
             }
             inventaire.sauvegarderAvecResultat(s);
         } finally { MDC.remove("commandeId"); }
+    }
+
+    private EtatConfigurationReseau verifierApresInterruption(Service service, IdentiteReseau identite) {
+        cycle.associerIdentite(service.id(), identite);
+        return reseau.verifier(identite, service.configuration());
     }
 
     private void terminer(Service s, ResultatProvisionnement r) {
