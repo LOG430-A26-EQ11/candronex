@@ -15,6 +15,7 @@ import com.fasterxml.jackson.datatype.jsr310.JavaTimeModule;
 import com.fasterxml.jackson.databind.SerializationFeature;
 
 import java.util.Optional;
+import java.util.UUID;
 
 /**
  * Adaptateur de sortie : la commande et ses éléments sont enregistrés
@@ -35,6 +36,11 @@ public class JpaCommandeRepository implements CommandeRepository {
     @Value("${candronex.activation.mode:REST}")
     private String modeActivation = "REST";
 
+    /** Activation opt-in: partition par couple (drone, type de service).
+     *  Valeur false par defaut pour preserver les contraintes de l'equipe. */
+    @Value("${CANDRONEX_KAFKA_KEY_PAR_SERVICE:false}")
+    private boolean kafkaKeyParService = false;
+
     JpaCommandeRepository(CommandeJpaRepository jpa, CommandeMapper mapper, CommandeOutboxWriter outboxWriter) {
         this.jpa = jpa;
         this.mapper = mapper;
@@ -48,21 +54,42 @@ public class JpaCommandeRepository implements CommandeRepository {
      */
     @Override
     public Commande enregistrerSiAbsent(Commande commande) {
+        return enregistrerSiAbsent(commande, null);
+    }
+
+    @Override
+    public Commande enregistrerSiAbsent(Commande commande, UUID flotteId) {
         try {
             if ("KAFKA".equalsIgnoreCase(modeActivation)) {
+                outboxWriter.enregistrerParElement(commande, acceptedAt -> {
+                    var base = CommandeAccepteePayload.depuis(commande, acceptedAt);
 
-                // Version B : commande et événement dans une même transaction
-                CommandeAccepteePayload evenement =
-                        CommandeAccepteePayload.depuis(commande);
+                    return base.elements().stream().map(element -> {
+                        var evenement = new CommandeAccepteePayload(
+                                base.commandeId(),
+                                base.clientId(),
+                                acceptedAt,
+                                java.util.List.of(element),
+                                flotteId,
+                                base.totalElements()
+                        );
 
-                String payload = JSON.writeValueAsString(evenement);
-
-                outboxWriter.enregistrer(
-                        commande,
-                        "CommandeAcceptee",
-                        payload
-                );
-
+                        try {
+                            return new CommandeOutboxWriter.MessageOutbox(
+                                    "CommandeAcceptee",
+                                    JSON.writeValueAsString(evenement),
+                                    kafkaKeyParService
+                                            ? UUID.nameUUIDFromBytes(
+                                                    (element.droneId() + "|" + element.typeService())
+                                                            .getBytes(java.nio.charset.StandardCharsets.UTF_8)
+                                            ).toString()
+                                            : element.droneId()
+                            );
+                        } catch (JsonProcessingException e) {
+                            throw new IllegalStateException("Erreur JSON pour " + element.elementId(), e);
+                        }
+                    }).toList();
+                });
             } else if ("REST".equalsIgnoreCase(modeActivation)) {
 
                 // Version A
@@ -81,11 +108,6 @@ public class JpaCommandeRepository implements CommandeRepository {
             );
 
             return commande;
-
-        } catch (JsonProcessingException e) {
-            throw new IllegalStateException(
-                    "Impossible de générer le JSON de la commande", e
-            );
 
         } catch (DataIntegrityViolationException e) {
             return trouverParCle(

@@ -61,6 +61,14 @@ class CommandeIntegrationTest {
     @MockitoBean
     ActivationPort activation;
 
+    @org.springframework.boot.test.context.TestConfiguration(proxyBeanMethods = false)
+    static class ConsultationFlotteTestConfiguration {
+        @org.springframework.context.annotation.Bean
+        @org.springframework.context.annotation.Primary
+        ca.ets.log430.candronex.commande.domain.ConsultationFlottePort consultationFlotteTestPort() {
+            return flotteId -> java.util.Optional.empty();
+        }
+    }
     @BeforeEach
     void preparerLesDoublures() {
         when(decodeurJwt.decode(INSPECTRA)).thenReturn(jeton("inspectra-demo"));
@@ -96,7 +104,7 @@ class CommandeIntegrationTest {
         passerCommande(INSPECTRA, UUID.randomUUID().toString())
                 .andExpect(status().isCreated())
                 .andExpect(jsonPath("$.etat").value("EN_COURS"))
-                .andExpect(jsonPath("$.elements[0].caracteristiques.dnn").value("c2"));
+                .andExpect(jsonPath("$.elements[0].caracteristiques.dnn").value("dronecmd"));
     }
 
     @Test

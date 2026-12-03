@@ -18,6 +18,8 @@ spring:
     producer:
       key-serializer: org.apache.kafka.common.serialization.StringSerializer
       value-serializer: org.apache.kafka.common.serialization.StringSerializer
+    listener:
+        concurrency: ${KAFKA_LISTENER_CONCURRENCY:12}
 
   security:
     oauth2:
@@ -72,3 +74,8 @@ candronex:
   kafka:
     consumer-enabled: ${CANDRONEX_KAFKA_CONSUMER_ENABLED:false}
     topic: ${CANDRONEX_KAFKA_TOPIC:candronex.commande.v1}
+
+  activation-outbox:
+      enabled: ${CANDRONEX_ACTIVATION_OUTBOX_ENABLED:false}
+      topic: ${CANDRONEX_ACTIVATION_OUTBOX_TOPIC:candronex.activation.v1}
+      poll-delay-ms: ${CANDRONEX_ACTIVATION_OUTBOX_POLL_DELAY_MS:250}

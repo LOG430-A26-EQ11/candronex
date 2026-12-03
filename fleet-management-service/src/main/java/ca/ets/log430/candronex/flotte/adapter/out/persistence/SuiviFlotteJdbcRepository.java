@@ -19,7 +19,7 @@ public class SuiviFlotteJdbcRepository {
 
     public List<LigneSuivi> lire(ClientId clientId, UUID flotteId, UUID ordreId) {
         return jdbc.query("""
-                SELECT o.etat_ordre, o.version_projection, o.mis_a_jour_le,
+                SELECT o.etat_ordre, o.version_projection, o.mis_a_jour_le, o.total_elements,
                        s.drone_id, s.type_service, s.etat_configuration,
                        s.etat_connectivite, s.erreur
                 FROM suivi_ordre_flotte o
@@ -29,6 +29,7 @@ public class SuiviFlotteJdbcRepository {
                 """, (ligne, numero) -> new LigneSuivi(
                 ligne.getString("etat_ordre"),
                 ligne.getLong("version_projection"),
+                ligne.getInt("total_elements"),
                 ligne.getObject("mis_a_jour_le", OffsetDateTime.class).toInstant(),
                 ligne.getString("drone_id"),
                 ligne.getString("type_service"),
@@ -41,6 +42,7 @@ public class SuiviFlotteJdbcRepository {
     public record LigneSuivi(
             String etatOrdre,
             long versionProjection,
+            int totalElements,
             Instant misAJourLe,
             String droneId,
             String typeService,

@@ -188,4 +188,130 @@ class ActivationServiceTest {
         assertThat(appelsAuReseau).hasValue(1);
     }
 
+    @Test
+    void rejeuApresCrashReprendElementEnAttente() {
+        var requete = demande(UUID.randomUUID(), UUID.randomUUID());
+
+        IdentiteReseauPort drones = (client, drone) -> identite;
+        NetworkProvisioningPort reseau = (abonne, config) -> {
+            appelsAuReseau.incrementAndGet();
+            return reponseDuReseau;
+        };
+
+        Clock clock = Clock.fixed(MAINTENANT, ZoneOffset.UTC);
+
+        // Simule un arrêt avant l'exécution de la tâche
+        ActivationService avantCrash = new ActivationService(
+                inventaire, drones, reseau, tache -> {}, clock);
+
+        avantCrash.demander(requete);
+
+        // Simule le redémarrage et un événement Kafka rejoué
+        ActivationService apresCrash = new ActivationService(
+                inventaire, drones, reseau, Runnable::run, clock);
+
+        apresCrash.traiterDepuisKafka(requete);
+
+        var serviceRecupere = inventaire.trouverParOrigine(
+                new OrigineCommande(requete.commandeId(), requete.elementId())
+        ).orElseThrow();
+
+        assertThat(serviceRecupere.etat()).isEqualTo(EtatService.ACTIF);
+        assertThat(appelsAuReseau).hasValue(1);
+    }
+
+    @Test
+    void rejeuPendantActivationNeRelancePasLeReseau() {
+        var requete = demande(UUID.randomUUID(), UUID.randomUUID());
+
+        IdentiteReseauPort drones = (client, drone) -> identite;
+
+        NetworkProvisioningPort reseauQuiPlante = (abonne, config) -> {
+            appelsAuReseau.incrementAndGet();
+            throw new IllegalStateException("Panne simulée du réseau");
+        };
+
+        ActivationService kafka = new ActivationService(
+                inventaire,
+                drones,
+                reseauQuiPlante,
+                Runnable::run,
+                Clock.fixed(MAINTENANT, ZoneOffset.UTC)
+        );
+
+        // Premier traitement : panne pendant le provisionnement
+        assertThatThrownBy(() -> kafka.traiterDepuisKafka(requete))
+                .isInstanceOf(IllegalStateException.class);
+
+        var servicePersiste = inventaire.trouverParOrigine(
+                new OrigineCommande(requete.commandeId(), requete.elementId())
+        ).orElseThrow();
+
+        assertThat(servicePersiste.etat())
+                .isEqualTo(EtatService.EN_ACTIVATION);
+
+        // Kafka redélivre le même événement
+        assertThatThrownBy(() -> kafka.traiterDepuisKafka(requete))
+                .isInstanceOf(IllegalStateException.class)
+                .hasMessageContaining("réconciliation nécessaire");
+
+        // Aucun deuxième appel réseau
+        assertThat(appelsAuReseau).hasValue(1);
+    }
+
+    @Test
+    void reconciliationApresCrashConfirmeConfigurationExistante() {
+        var requete = demande(UUID.randomUUID(), UUID.randomUUID());
+
+        IdentiteReseauPort drones = (client, drone) -> identite;
+
+        // Simule une panne pendant le provisionnement.
+        NetworkProvisioningPort reseauQuiPlante = (abonne, config) -> {
+            appelsAuReseau.incrementAndGet();
+            throw new IllegalStateException("Crash simulé");
+        };
+
+        Clock clock = Clock.fixed(MAINTENANT, ZoneOffset.UTC);
+
+        ActivationService avantCrash = new ActivationService(
+                inventaire, drones, reseauQuiPlante, Runnable::run, clock
+        );
+
+        assertThatThrownBy(() -> avantCrash.traiterDepuisKafka(requete))
+                .isInstanceOf(IllegalStateException.class);
+
+        Service serviceBloque = inventaire.trouverParOrigine(
+                new OrigineCommande(requete.commandeId(), requete.elementId())
+        ).orElseThrow();
+
+        assertThat(serviceBloque.etat())
+                .isEqualTo(EtatService.EN_ACTIVATION);
+
+        // Après le crash, le réseau indique que la configuration existe.
+        NetworkProvisioningPort reseauApresCrash = new NetworkProvisioningPort() {
+            @Override
+            public ResultatProvisionnement appliquer(
+                    IdentiteReseau abonne, ConfigurationSlice config) {
+                appelsAuReseau.incrementAndGet();
+                return ResultatProvisionnement.succes();
+            }
+
+            @Override
+            public EtatConfigurationReseau verifier(
+                    IdentiteReseau abonne, ConfigurationSlice config) {
+                return EtatConfigurationReseau.APPLIQUEE;
+            }
+        };
+
+        ActivationService apresCrash = new ActivationService(
+                inventaire, drones, reseauApresCrash, Runnable::run, clock
+        );
+
+        apresCrash.reconcilierApresCrash(serviceBloque.id());
+
+        Service resultat = inventaire.trouver(serviceBloque.id()).orElseThrow();
+
+        assertThat(resultat.etat()).isEqualTo(EtatService.ACTIF);
+        assertThat(appelsAuReseau).hasValue(1);
+    }
 }

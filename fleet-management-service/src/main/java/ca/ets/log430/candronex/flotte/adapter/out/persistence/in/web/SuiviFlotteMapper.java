@@ -31,8 +31,10 @@ final class SuiviFlotteMapper {
         }
 
         long servicesTermines = compteurs.getOrDefault("CONFIGURED", 0L)
-                + compteurs.getOrDefault("FAILED", 0L);
-        double progression = totalServices == 0 ? 0.0 : 100.0 * servicesTermines / totalServices;
+                + compteurs.getOrDefault("FAILED", 0L)
+                + compteurs.getOrDefault("INDETERMINATE", 0L);
+        long denominateur = Math.max(totalServices, ordre.totalElements());
+        double progression = denominateur == 0 ? 0.0 : 100.0 * servicesTermines / denominateur;
 
         long dronesConnectes = drones.stream()
                 .filter(drone -> SERVICES_REQUIS.stream().allMatch(type ->

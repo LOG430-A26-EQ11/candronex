@@ -71,7 +71,7 @@ public class CommandeService {
                 .toList();
 
         Commande nouvelle = Commande.creer(clientId, cle, elements);
-        Commande enregistree = commandeRepository.enregistrerSiAbsent(nouvelle);
+        Commande enregistree = commandeRepository.enregistrerSiAbsent(nouvelle, commande.flotteId());
         if (!enregistree.id().equals(nouvelle.id())) {
             // Deux requêtes simultanées avec la même clé : l'autre a été enregistrée la première
             return rejouer(enregistree, demandes);

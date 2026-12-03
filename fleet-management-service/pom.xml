@@ -58,6 +58,12 @@
             <version>${springdoc.version}</version>
         </dependency>
 
+        <!-- Consommation des événements CQRS (commande et activation). -->
+        <dependency>
+            <groupId>org.springframework.kafka</groupId>
+            <artifactId>spring-kafka</artifactId>
+        </dependency>
+
         <!-- Tests -->
         <dependency>
             <groupId>com.h2database</groupId>

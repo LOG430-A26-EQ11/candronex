@@ -71,12 +71,10 @@ public class CommandeAccepteeConsumer {
                         c.ambrDescendant()
                 );
 
-                var resultat = activationService.demander(demande);
-
+                activationService.traiterDepuisKafka(demande);
                 log.info(
-                        "Activation demandée : elementId={} nouvelle={}",
-                        element.elementId(),
-                        resultat.nouvelle()
+                        "Traitement Kafka terminé : elementId={}",
+                        element.elementId()
                 );
             }
 
@@ -93,7 +91,9 @@ public class CommandeAccepteeConsumer {
             UUID commandeId,
             String clientId,
             Instant acceptedAt,
-            List<Element> elements) {}
+            List<Element> elements,
+            UUID flotteId,
+            Integer totalElements) {}
 
     public record Element(
             UUID elementId,

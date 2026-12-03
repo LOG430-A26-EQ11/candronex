@@ -1,0 +1,1 @@
+ALTER TABLE service ADD COLUMN activation_started_at TIMESTAMP WITH TIME ZONE;

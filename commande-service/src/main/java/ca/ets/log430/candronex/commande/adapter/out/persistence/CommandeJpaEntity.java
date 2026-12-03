@@ -5,7 +5,7 @@ import jakarta.persistence.*;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.UUID;
-
+import java.time.LocalDateTime;
 /**
  * Modèle de persistance de la commande (base de commande-service).
  * Pas de colonne d'état global : il est dérivé des éléments, jamais stocké.
@@ -21,6 +21,9 @@ public class CommandeJpaEntity {
 
     @Column(name = "cle_idempotence", nullable = false)
     private String cleIdempotence;
+
+    @Column(name = "cree_le", insertable = false, updatable = false)
+    private LocalDateTime creeLe;
 
     // Relation JPA autorisée : à l'INTÉRIEUR de l'agrégat (ADR-0002)
     @OneToMany(mappedBy = "commande", cascade = CascadeType.ALL, orphanRemoval = true)
@@ -44,4 +47,5 @@ public class CommandeJpaEntity {
     public String getClientId() { return clientId; }
     public String getCleIdempotence() { return cleIdempotence; }
     public List<ElementCommandeJpaEntity> getElements() { return elements; }
+    public LocalDateTime getCreeLe() { return creeLe; }
 }

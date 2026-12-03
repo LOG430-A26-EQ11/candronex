@@ -102,8 +102,14 @@ services:
     depends_on:
       flotte-db:
         condition: service_healthy
+      kafka-init:
+        condition: service_completed_successfully
     environment:
       SPRING_DATASOURCE_URL: jdbc:postgresql://flotte-db:5432/flotte
+      KAFKA_BOOTSTRAP_SERVERS: kafka:19092
+      CANDRONEX_FLEET_KAFKA_ENABLED: "true"
+      CANDRONEX_FLEET_COMMANDE_TOPIC: candronex.commande.charge192.parservice.v1
+      KAFKA_LISTENER_CONCURRENCY: "12"
 
   commande-db:
     networks: [donnees-commande]
@@ -137,13 +143,16 @@ services:
       SPRING_DATASOURCE_PASSWORD: commande
       DRONE_SERVICE_URL: http://drone-service:8081   # dépendance REST vers drone-service
       SLICE_SERVICE_URL: http://slice-service:8083   # dépendance REST vers slice-service (UC-06)
-#      CANDRONEX_ACTIVATION_MODE: REST
+      #      CANDRONEX_ACTIVATION_MODE: REST
       CANDRONEX_ACTIVATION_MODE: KAFKA
 
       KAFKA_BOOTSTRAP_SERVERS: kafka:19092
-#      CANDRONEX_OUTBOX_ENABLED: "false"
+      #      CANDRONEX_OUTBOX_ENABLED: "false"
       CANDRONEX_OUTBOX_ENABLED: "true"
-      CANDRONEX_OUTBOX_TOPIC: candronex.commande.v1
+      # Configuration validee lors des essais isoles (100 drones / 200 services).
+      CANDRONEX_OUTBOX_TOPIC: candronex.commande.charge192.parservice.v1
+      CANDRONEX_OUTBOX_POLL_DELAY_MS: "10"
+      CANDRONEX_KAFKA_KEY_PAR_SERVICE: "true"
 
   slice-db:
     networks: [donnees-slice]
@@ -183,7 +192,14 @@ services:
       MOCK_DELAI_ATTENTE_MS: ${MOCK_DELAI_ATTENTE_MS:-5000}
       KAFKA_BOOTSTRAP_SERVERS: kafka:19092
       CANDRONEX_KAFKA_CONSUMER_ENABLED: "true"
-      CANDRONEX_KAFKA_TOPIC: candronex.commande.v1
+      CANDRONEX_KAFKA_TOPIC: candronex.commande.charge192.parservice.v1
+      KAFKA_LISTENER_CONCURRENCY: "192"
+      SPRING_KAFKA_CONSUMER_AUTO_OFFSET_RESET: earliest
+      SPRING_DATASOURCE_HIKARI_MAXIMUM_POOL_SIZE: "32"
+      SPRING_DATASOURCE_HIKARI_MINIMUM_IDLE: "4"
+      CANDRONEX_ACTIVATION_OUTBOX_ENABLED: "true"
+      CANDRONEX_ACTIVATION_OUTBOX_TOPIC: candronex.activation.v1
+      CANDRONEX_ACTIVATION_OUTBOX_POLL_DELAY_MS: "250"
 
 
   kafka-permissions:
@@ -247,16 +263,41 @@ services:
           --bootstrap-server kafka:19092 \
           --create --if-not-exists \
           --topic candronex.commande.v1 \
-          --partitions 1 \
+          --partitions 12 \
           --replication-factor 1
         echo "Topic candronex.commande.v1 disponible"
         /opt/kafka/bin/kafka-topics.sh \
         --bootstrap-server kafka:19092 \
         --create --if-not-exists \
         --topic candronex.commande.v1.DLT \
-        --partitions 1 \
+        --partitions 12 \
         --replication-factor 1
         echo "Topics Kafka disponibles"
+        /opt/kafka/bin/kafka-topics.sh \
+          --bootstrap-server kafka:19092 \
+          --create --if-not-exists \
+          --topic candronex.activation.v1 \
+          --partitions 12 \
+          --replication-factor 1
+        echo "Topic d'activation disponible"
+
+        # Conserver les anciens topics : aucune suppression ni repartition des messages.
+        # Utiliser le topic a 192 partitions valide lors des essais de performance.
+        for topic in candronex.commande.charge192.parservice.v1 candronex.commande.charge192.parservice.v1.DLT; do
+          /opt/kafka/bin/kafka-topics.sh \
+            --bootstrap-server kafka:19092 \
+            --create --if-not-exists \
+            --topic "$$topic" \
+            --partitions 192 \
+            --replication-factor 1
+          /opt/kafka/bin/kafka-topics.sh \
+            --bootstrap-server kafka:19092 \
+            --describe --topic "$$topic" | grep -Eq 'PartitionCount:[[:space:]]+192[[:space:]]' || {
+              echo "Nombre de partitions inattendu pour $$topic" >&2
+              exit 1
+            }
+          echo "Topic $$topic disponible (192 partitions)"
+        done
 
 
 # Segmentation : seuls la passerelle (et Keycloak, pour obtenir un jeton) sont publiés sur l'hôte.

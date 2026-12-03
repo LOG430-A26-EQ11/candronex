@@ -1,5 +1,6 @@
 package ca.ets.log430.candronex.slice.adapter.out.persistence;
 
+import ca.ets.log430.candronex.slice.adapter.out.event.ActivationOutboxWriter;
 import ca.ets.log430.candronex.commun.domaine.ClientId;
 import ca.ets.log430.candronex.slice.domain.*;
 import org.slf4j.Logger;
@@ -19,10 +20,21 @@ public class JpaServiceRepository implements ServiceRepository {
 
     private final ServiceJpaRepository jpa;
     private final ServiceMapper mapper;
+    private final ActivationOutboxWriter outboxWriter;
 
-    JpaServiceRepository(ServiceJpaRepository jpa, ServiceMapper mapper) {
+    JpaServiceRepository(
+            ServiceJpaRepository jpa,
+            ServiceMapper mapper,
+            ActivationOutboxWriter outboxWriter) {
+
         this.jpa = jpa;
         this.mapper = mapper;
+        this.outboxWriter = outboxWriter;
+    }
+
+    @Override
+    public boolean prendreEnChargeSiEnAttente(ServiceId id) {
+        return jpa.prendreEnChargeSiEnAttente(id.valeur()) == 1;
     }
 
     /**
@@ -47,6 +59,21 @@ public class JpaServiceRepository implements ServiceRepository {
     @Transactional
     public void sauvegarder(Service service) {
         jpa.save(mapper.versEntite(service));
+    }
+
+    @Override
+    @Transactional
+    public void sauvegarderAvecResultat(Service service) {
+
+        jpa.saveAndFlush(mapper.versEntite(service));
+
+        outboxWriter.enregistrer(service);
+
+        log.info(
+                "[adapter.out] Service et événement Outbox enregistrés : serviceId={} etat={}",
+                service.id().valeur(),
+                service.etat()
+        );
     }
 
     @Override

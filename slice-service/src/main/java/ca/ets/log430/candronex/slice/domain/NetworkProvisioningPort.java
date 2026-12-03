@@ -10,4 +10,16 @@ package ca.ets.log430.candronex.slice.domain;
  */
 public interface NetworkProvisioningPort {
     ResultatProvisionnement appliquer(IdentiteReseau abonne, ConfigurationSlice configuration);
+
+    /**
+     * Vérifie si une configuration est déjà appliquée au réseau.
+     * Par défaut, le résultat est inconnu tant que l'adaptateur
+     * ne possède pas de mécanisme de vérification fiable.
+     */
+    default EtatConfigurationReseau verifier(
+            IdentiteReseau abonne,
+            ConfigurationSlice configuration) {
+
+        return EtatConfigurationReseau.INDETERMINEE;
+    }
 }

@@ -12,11 +12,21 @@ public record CommandeAccepteePayload(
         UUID commandeId,
         String clientId,
         Instant acceptedAt,
-        List<Element> elements
+        List<Element> elements,
+        UUID flotteId,
+        int totalElements
 ) {
 
-    public static CommandeAccepteePayload depuis(Commande commande) {
+    /** Compatibilité avec les anciens producteurs/tests. */
+    public CommandeAccepteePayload(UUID commandeId, String clientId, Instant acceptedAt, List<Element> elements) {
+        this(commandeId, clientId, acceptedAt, elements, null, elements.size());
+    }
 
+    public static CommandeAccepteePayload depuis(Commande commande) {
+        return depuis(commande, Instant.now());
+    }
+
+    public static CommandeAccepteePayload depuis(Commande commande, Instant acceptedAt) {
         List<Element> elements = commande.elements().stream()
                 .map(e -> new Element(
                         e.id().valeur(),
@@ -29,7 +39,7 @@ public record CommandeAccepteePayload(
         return new CommandeAccepteePayload(
                 commande.id().valeur(),
                 commande.clientId().valeur(),
-                Instant.now(),
+                acceptedAt,
                 elements
         );
     }

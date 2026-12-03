@@ -10,5 +10,6 @@ interface OutboxEventJpaRepository
         extends JpaRepository<OutboxEventJpaEntity, UUID> {
 
     List<OutboxEventJpaEntity>
-    findTop20ByPublishedAtIsNullOrderByCreatedAtAsc();
+    findTop100ByPublishedAtIsNullOrderByCreatedAtAsc();
+    List<OutboxEventJpaEntity> findTop20ByPublishedAtIsNullOrderByCreatedAtAsc();
 }

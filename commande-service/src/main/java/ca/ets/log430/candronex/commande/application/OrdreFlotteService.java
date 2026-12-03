@@ -35,7 +35,7 @@ public class OrdreFlotteService {
                 .toList();
 
         return commandeService.passer(
-                new PasserCommandeCommand(clientId, cleIdempotence, elements));
+                new PasserCommandeCommand(clientId, cleIdempotence, elements, flotteId));
     }
 
     private static class FlotteIntrouvableException extends RessourceIntrouvableException {

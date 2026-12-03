@@ -74,7 +74,7 @@ public class ActivationService {
     }
 
     /** UC-06, étapes 3-8, en arrière-plan. Chaque issue mène à un état explicite : jamais d'état incohérent. */
-    void activer(ServiceId id) {
+    private void activerAvecPropagation(ServiceId id, boolean dejaPrisEnCharge) {
         Service service = inventaire.trouver(id).orElseThrow(() -> new ServiceIntrouvableException(id));
         MDC.put(CLE_MDC_COMMANDE, service.origine().commandeId().toString());
         try {
@@ -83,17 +83,25 @@ public class ActivationService {
             try {
                 abonne = identiteReseau.resoudre(service.clientId(), service.droneId());
             } catch (IdentiteReseauIndisponibleException e) {
-                terminerEnEchec(service, e.getMessage());   // rien n'a été appliqué : échec certain
+                terminerEnEchec(service, e.getMessage(), dejaPrisEnCharge);   // rien n'a été appliqué : échec certain
                 return;
             }
             if (abonne.isEmpty()) {
-                terminerEnEchec(service, "Drone introuvable ou non actif");   // flux 3a
+                terminerEnEchec(service, "Drone introuvable ou non actif", dejaPrisEnCharge);  // flux 3a
                 return;
             }
 
-            // Étapes 4-5 : seule porte vers le réseau, franchie une seule fois (règle portée par l'agrégat)
-            service.demarrerActivation();
-            inventaire.sauvegarder(service);
+
+            if (dejaPrisEnCharge) {
+                if (service.etat() != EtatService.EN_ACTIVATION) {
+                    throw new IllegalStateException(
+                            "Service non pris en charge : " + service.id().valeur()
+                    );
+                }
+            } else {
+                service.demarrerActivation();
+                inventaire.sauvegarder(service);
+            }
             log.info("[application] activation démarrée serviceId={} snssai={}",
                     service.id().valeur(), service.configuration().snssai());
 
@@ -105,22 +113,141 @@ public class ActivationService {
                 case ECHEC -> service.echouer(resultat.cause());
                 case INDETERMINE -> service.marquerIndetermine(resultat.cause());
             }
-            inventaire.sauvegarder(service);
+            sauvegarderResultat(service, dejaPrisEnCharge);
             log.info("[application] résultat de l'activation serviceId={} etat={} delai={} cause={}",
                     service.id().valeur(), service.etat(),
                     service.delaiActivation().map(d -> d.toMillis() + " ms").orElse("-"),
                     service.causeEchec().orElse("-"));
-        } catch (RuntimeException e) {
-            log.error("[application] erreur inattendue pendant l'activation serviceId={}", id.valeur(), e);
         } finally {
             MDC.remove(CLE_MDC_COMMANDE);
         }
     }
 
-    private void terminerEnEchec(Service service, String cause) {
+    void activer(ServiceId id) {
+        try {
+            activerAvecPropagation(id, false);
+        } catch (RuntimeException e) {
+            log.error("[application] erreur inattendue pendant l'activation serviceId={}",
+                    id.valeur(), e);
+        }
+    }
+
+    public void traiterDepuisKafka(DemanderActivationCommand demande) {
+        OrigineCommande origine = new OrigineCommande(
+                demande.commandeId(),
+                demande.elementId()
+        );
+
+        // Retrouver le service ou le créer s'il n'existe pas
+        Service service = inventaire.trouverParOrigine(origine)
+                .orElseGet(() -> inventaire.enregistrerSiAbsent(
+                        Service.demander(
+                                origine,
+                                new ClientId(demande.clientId()),
+                                new DroneId(demande.droneId()),
+                                demande.typeService(),
+                                new ConfigurationSlice(
+                                        demande.sst(),
+                                        demande.sd(),
+                                        demande.dnn(),
+                                        demande.fiveQi(),
+                                        demande.arp(),
+                                        demande.ambrMontant(),
+                                        demande.ambrDescendant()
+                                ),
+                                demande.acceptedAt()
+                        )
+                ));
+
+        switch (service.etat()) {
+            case ACTIF, ECHEC, ECHEC_INDETERMINE -> {
+                log.info("[Kafka] élément déjà traité elementId={} etat={}",
+                        demande.elementId(), service.etat());
+                return;
+            }
+
+            case EN_ACTIVATION -> throw new IllegalStateException(
+                    "Activation en cours ou interrompue : "
+                            + demande.elementId()
+                            + " - réconciliation nécessaire"
+            );
+
+            case EN_ATTENTE -> {
+                // Un seul traitement peut prendre cet élément
+                if (!inventaire.prendreEnChargeSiEnAttente(service.id())) {
+                    throw new IllegalStateException(
+                            "Prise en charge concurrente : " + demande.elementId()
+                    );
+                }
+
+                // Kafka attend la fin de l'activation
+                activerAvecPropagation(service.id(), true);
+            }
+        }
+    }
+    public void reconcilierApresCrash(ServiceId id) {
+
+        Service service = inventaire.trouver(id)
+                .orElseThrow(() -> new ServiceIntrouvableException(id));
+
+        if (service.etat() != EtatService.EN_ACTIVATION) {
+            throw new IllegalStateException(
+                    "Le service n'est pas en activation"
+            );
+        }
+
+        var abonne = identiteReseau.resoudre(
+                service.clientId(),
+                service.droneId()
+        ).orElseThrow(() -> new IllegalStateException(
+                "Identité réseau introuvable : réconciliation impossible"
+        ));
+
+        var etatReseau = reseau.verifier(
+                abonne,
+                service.configuration()
+        );
+
+        switch (etatReseau) {
+
+            case APPLIQUEE -> {
+                service.confirmerActivation(horloge.instant());
+                inventaire.sauvegarderAvecResultat(service);
+            }
+
+            case ABSENTE -> throw new IllegalStateException(
+                    "Configuration absente : reprise contrôlée nécessaire"
+            );
+
+            case INDETERMINEE -> throw new IllegalStateException(
+                    "État réseau inconnu : réconciliation nécessaire"
+            );
+        }
+    }
+    private void terminerEnEchec(
+            Service service,
+            String cause,
+            boolean depuisKafka) {
+
         service.echouer(cause);
-        inventaire.sauvegarder(service);
-        log.warn("[application] activation en échec serviceId={} cause={}", service.id().valeur(), cause);
+        sauvegarderResultat(service, depuisKafka);
+
+        log.warn(
+                "[application] activation en échec serviceId={} cause={}",
+                service.id().valeur(),
+                cause
+        );
+    }
+
+    private void sauvegarderResultat(
+            Service service,
+            boolean depuisKafka) {
+
+        if (depuisKafka) {
+            inventaire.sauvegarderAvecResultat(service);
+        } else {
+            inventaire.sauvegarder(service);
+        }
     }
 
     /** Consultation d'un service, toujours filtrée par client. */

@@ -15,6 +15,9 @@ public class OutboxEventJpaEntity {
     @Column(name = "commande_id", nullable = false)
     private UUID commandeId;
 
+    @Column(name = "kafka_key", length = 128)
+    private String kafkaKey;
+
     @Column(name = "event_type", nullable = false)
     private String eventType;
 
@@ -30,15 +33,16 @@ public class OutboxEventJpaEntity {
     protected OutboxEventJpaEntity() {
     }
 
-    public OutboxEventJpaEntity(
-            UUID commandeId,
-            String eventType,
-            String payload) {
+    public OutboxEventJpaEntity(UUID commandeId, String eventType, String payload) {
+        this(commandeId, eventType, payload, null);
+    }
 
+    public OutboxEventJpaEntity(UUID commandeId, String eventType, String payload, String kafkaKey) {
         this.eventId = UUID.randomUUID();
         this.commandeId = commandeId;
         this.eventType = eventType;
         this.payload = payload;
+        this.kafkaKey = kafkaKey;
     }
 
     public UUID getEventId() {
@@ -51,6 +55,10 @@ public class OutboxEventJpaEntity {
 
     public UUID getCommandeId() {
         return commandeId;
+    }
+
+    public String getKafkaKey() {
+        return kafkaKey;
     }
 
     public void setPublishedAt(Instant publishedAt) {
