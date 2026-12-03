@@ -17,6 +17,7 @@ PROJET = 'candronex-banc'
 COMPOSE = ['docker', 'compose', '-p', PROJET, '-f', 'docker-compose.yml', '-f', 'k6/compose.banc.yml']
 K6 = 'grafana/k6:0.54.0'
 CIBLE_DRONE_S = 5
+MODES = {'A': 'REST', 'B': 'KAFKA'}   # CANDRONEX_ACTIVATION_MODE de commande-service : le seul réglage qui diffère
 
 
 def lancer(cmd, env=None, capture=True):
@@ -134,19 +135,35 @@ def analyser(r, services):
     }
 
 
+def reglages(args):
+    """Variables passées au compose : identiques pour A et B, sauf le mode d'activation."""
+    return {'CANDRONEX_ACTIVATION_MODE': MODES[args.variante],
+            'RESEAU_CONCURRENCE_MAX': str(args.concurrence),
+            # B : chaque consommateur Kafka de slice-service attend la fin de sa configuration. Moins de consommateurs
+            # que N plafonnerait B sous la limite de A : on aligne les deux sur N.
+            'SLICE_KAFKA_CONCURRENCY': str(args.concurrence),
+            # Une activation garde sa connexion pendant l'appel réseau, et le mock en prend une seconde : avec un pool
+            # de N connexions, N consommateurs s'y bloquent tous 30 s (mesuré). 2N + 32 laisse la marge, pour A et B.
+            'SLICE_DB_POOL_SIZE': str(2 * args.concurrence + 32),
+            'CANDRONEX_PDU_ENABLED': 'false',   # UC-18 hors comparaison, et le Kafka du simulateur est absent du banc
+            'MOCK_GRAINE': str(args.graine), 'NETWORK_ADAPTER': 'mock',
+            'MOCK_LATENCE_MIN_MS': '300', 'MOCK_LATENCE_MAX_MS': '1500', 'MOCK_DELAI_ATTENTE_MS': '5000',
+            'OTEL_ECHANTILLONNAGE': '0.01'}
+
+
 def environnement(args):
     git = lambda *a: lancer(['git', *a]).strip()
     infos = json.loads(lancer(['docker', 'info', '--format', '{{json .}}']))
     return {'date': datetime.now().astimezone().isoformat(), 'options': vars(args), 'commit': git('rev-parse', 'HEAD'),
             'modifications_non_commitees': git('status', '--porcelain').splitlines(),
             'docker': {k: infos[k] for k in ('ServerVersion', 'NCPU', 'MemTotal', 'OperatingSystem')},
-            'mock': {'latence_ms': [300, 1500], 'delai_attente_ms': 5000}}
+            'reglages': reglages(args)}
 
 
 def main():
     sys.stdout.reconfigure(encoding='utf-8')
     p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    p.add_argument('--variante', required=True, help='A (REST) ou B (chorégraphie)')
+    p.add_argument('--variante', required=True, choices=sorted(MODES), help='A (REST) ou B (chorégraphie)')
     p.add_argument('--tailles', type=int, nargs='+', help='défaut : 10 50 100')
     p.add_argument('--taux', type=float, nargs='+', help="taux d'échec du mock, défaut : 0 0.05")
     p.add_argument('--repetitions', type=int, help='défaut : 5')
@@ -157,6 +174,7 @@ def main():
         'api-gateway', 'drone-service', 'fleet-management-service', 'commande-service', 'slice-service', 'jaeger', 'prometheus'])
     p.add_argument('--essai', action='store_true', help='essai à blanc, non officiel : par défaut 10 drones, 0 %%, 1 répétition ; autre dossier')
     p.add_argument('--garder', action='store_true', help='laisser le banc démarré à la fin')
+    p.add_argument('--sortie', help="sous-dossier de k6/resultats/uc17 (défaut : la variante), ex. comparaison/A")
     args = p.parse_args()
     defauts = ([10], [0.0], 1, 1) if args.essai else ([10, 50, 100], [0.0, 0.05], 5, 3)
     for option, valeur in zip(('tailles', 'taux', 'repetitions', 'echauffement'), defauts):
@@ -169,15 +187,13 @@ def main():
         sys.exit(f"{len(autres)} autres conteneurs tournent et fausseraient les mesures. Les arrêter sans rien effacer :\n"
                  "  docker compose stop")
 
-    dossier = RACINE / 'k6' / 'resultats' / 'uc17' / (args.variante + ('-essai' if args.essai else ''))
+    dossier = RACINE / 'k6' / 'resultats' / 'uc17' / ((args.sortie or args.variante) + ('-essai' if args.essai else ''))
     if dossier.exists() and not args.essai:
         sys.exit(f'{dossier} existe déjà : le déplacer avant une nouvelle campagne (rien n\'est écrasé).')
     dossier.mkdir(parents=True, exist_ok=True)
     (dossier / 'environnement.json').write_text(json.dumps(environnement(args), indent=2, ensure_ascii=False), encoding='utf-8')
 
-    base = {'RESEAU_CONCURRENCE_MAX': str(args.concurrence), 'MOCK_GRAINE': str(args.graine), 'NETWORK_ADAPTER': 'mock',
-            'MOCK_LATENCE_MIN_MS': '300', 'MOCK_LATENCE_MAX_MS': '1500', 'MOCK_DELAI_ATTENTE_MS': '5000',
-            'OTEL_ECHANTILLONNAGE': '0.01'}
+    base = reglages(args)
     print('Construction des images…', flush=True)
     lancer(COMPOSE + ['build'] + [s for s in args.services if s.endswith('-service')], base)
 

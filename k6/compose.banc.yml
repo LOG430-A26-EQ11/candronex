@@ -12,6 +12,9 @@ services:
     ports: !reset []
   prometheus:
     ports: !reset []
+  # Banc seulement : 200 connexions au lieu de 100, pour le pool agrandi de slice-service (voir banc-uc17.py).
+  slice-db:
+    command: ["postgres", "-c", "max_connections=200"]
   slice-service:
     networks: !override [public, donnees-slice, observabilite]
     environment:

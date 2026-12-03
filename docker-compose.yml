@@ -178,8 +178,8 @@ services:
       SPRING_DATASOURCE_PASSWORD: commande
       DRONE_SERVICE_URL: http://drone-service:8081   # dépendance REST vers drone-service
       SLICE_SERVICE_URL: http://slice-service:8083   # dépendance REST vers slice-service (UC-06)
-      #      CANDRONEX_ACTIVATION_MODE: REST
-      CANDRONEX_ACTIVATION_MODE: KAFKA
+      # KAFKA = version B (chorégraphie, 202). REST = version A (Phase 2, 201), choisie par le banc UC-17.
+      CANDRONEX_ACTIVATION_MODE: ${CANDRONEX_ACTIVATION_MODE:-KAFKA}
 
       KAFKA_BOOTSTRAP_SERVERS: kafka-saga:19092
       #      CANDRONEX_OUTBOX_ENABLED: "false"

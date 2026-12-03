@@ -1,0 +1,56 @@
+{
+  "date": "2026-12-03T14:38:01.929981-05:00",
+  "options": {
+    "variante": "A",
+    "tailles": [
+      10,
+      50,
+      100
+    ],
+    "taux": [
+      0.0,
+      0.05
+    ],
+    "repetitions": 5,
+    "echauffement": 3,
+    "concurrence": 64,
+    "graine": 42,
+    "services": [
+      "api-gateway",
+      "drone-service",
+      "fleet-management-service",
+      "commande-service",
+      "slice-service",
+      "jaeger",
+      "prometheus"
+    ],
+    "essai": false,
+    "garder": false,
+    "sortie": "comparaison-A"
+  },
+  "commit": "7e174f0cad8029380a8e5e8b38dbfe876f314df4",
+  "modifications_non_commitees": [
+    "M docker-compose.yml",
+    " M k6/banc-uc17.py",
+    " M simulateur/config/drones.yaml",
+    " M simulateur/config/slices.yaml"
+  ],
+  "docker": {
+    "ServerVersion": "29.7.2",
+    "NCPU": 8,
+    "MemTotal": 8294338560,
+    "OperatingSystem": "Docker Desktop"
+  },
+  "reglages": {
+    "CANDRONEX_ACTIVATION_MODE": "REST",
+    "RESEAU_CONCURRENCE_MAX": "64",
+    "SLICE_KAFKA_CONCURRENCY": "64",
+    "CANDRONEX_PDU_ENABLED": "false",
+    "MOCK_GRAINE": "42",
+    "NETWORK_ADAPTER": "mock",
+    "MOCK_LATENCE_MIN_MS": "300",
+    "MOCK_LATENCE_MAX_MS": "1500",
+    "MOCK_DELAI_ATTENTE_MS": "5000",
+    "OTEL_ECHANTILLONNAGE": "0.01"
+  }
+}
