@@ -1,0 +1,4 @@
+variante,taux_echec,drones,repetition,concurrence,http_statut,http_ms,renvois,acceptation_depuis_envoi_s,elements_configures,elements_non_configures,premier_configure_depuis_envoi_s,fin_terminale_depuis_envoi_s,succes_complet_depuis_envoi_s,drone_p50_s,drone_p95_s,drone_p99_s,drones_au_dela_de_5s,elements_par_s,fraicheur_suivi_s,suivi_p95_ms,suivi_erreurs
+choix-N/N08,0.0,100,1,8,201,3312.38,0,0.896,200,0,1.581,23.601,23.601,17.42,22.066,22.569,96,8.808,0.152,38.305,0
+choix-N/N08,0.0,100,2,8,201,3575.041,0,0.897,200,0,1.528,25.003,25.003,18.017,23.259,23.909,96,8.297,0.414,24.492,0
+choix-N/N08,0.0,100,3,8,201,3117.418,0,0.81,200,0,1.592,23.64,23.64,16.816,21.7,22.239,97,8.76,0.287,29.304,0

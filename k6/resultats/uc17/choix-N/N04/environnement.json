@@ -1,0 +1,42 @@
+{
+  "date": "2026-12-02T19:08:50.937604-05:00",
+  "options": {
+    "variante": "choix-N/N04",
+    "tailles": [
+      100
+    ],
+    "taux": [
+      0.0
+    ],
+    "repetitions": 3,
+    "echauffement": 2,
+    "concurrence": 4,
+    "graine": 42,
+    "services": [
+      "api-gateway",
+      "drone-service",
+      "fleet-management-service",
+      "commande-service",
+      "slice-service",
+      "jaeger",
+      "prometheus"
+    ],
+    "essai": false,
+    "garder": false
+  },
+  "commit": "4a13407a26e703ab8eb444f51012270869d23e44",
+  "modifications_non_commitees": [],
+  "docker": {
+    "ServerVersion": "29.7.2",
+    "NCPU": 8,
+    "MemTotal": 8294338560,
+    "OperatingSystem": "Docker Desktop"
+  },
+  "mock": {
+    "latence_ms": [
+      300,
+      1500
+    ],
+    "delai_attente_ms": 5000
+  }
+}
