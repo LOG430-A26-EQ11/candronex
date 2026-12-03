@@ -41,7 +41,10 @@ services:
       SLICE_SERVICE_CLIENT_SECRET: ${SLICE_SERVICE_CLIENT_SECRET}
     volumes:
       - ./keycloak/realm-candronex.json:/opt/keycloak/data/import/realm-candronex.json:ro
-      - donnees-keycloak:/opt/keycloak/data/h2
+      # Volume sur /opt/keycloak/data (et non data/h2) : ce dossier existe dans l'image et appartient à Keycloak,
+      # donc un volume neuf hérite de ses droits. Sur data/h2, absent de l'image, il appartiendrait à root
+      # et Keycloak ne démarrerait pas sur une machine neuve (AccessDeniedException sur keycloakdb).
+      - donnees-keycloak:/opt/keycloak/data
     ports:
       - "8081:8080"
     healthcheck:
