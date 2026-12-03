@@ -58,6 +58,15 @@ class SelectionAdaptateurReseauTest {
     }
 
     @Test
+    void laGraineDuMockEstOptionnelle() { // MOCK_GRAINE absente ou vide = hasard libre, comme en Phase 2
+        for (String graine : new String[]{"", "42"}) {
+            contexte.withPropertyValues("candronex.mock.graine=" + graine)
+                    .run(ctx -> assertThat(ctx).hasSingleBean(MockOpen5GSAdapter.class));
+        }
+        contexte.withPropertyValues("candronex.mock.graine=abc").run(ctx -> assertThat(ctx).hasFailed());
+    }
+
+    @Test
     void valeurOpen5gsRemplaceLeMockParLeVraiAdaptateurDerriereLesMemesDecorateurs() {
         contexte.withUserConfiguration(Open5GSAdapter.class)
                 .withBean(RestClient.Builder.class, RestClient::builder)

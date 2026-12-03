@@ -176,6 +176,10 @@ paths:
                   type: array
                   minItems: 1
                   items: { type: string, enum: [C2, IMAGERIE] }
+                submittedAt:
+                  type: string
+                  format: date-time
+                  description: Facultatif, heure d'envoi selon le client, conservée pour la mesure d'UC-17
       responses:
         "201":
           description: Ordre de flotte créé

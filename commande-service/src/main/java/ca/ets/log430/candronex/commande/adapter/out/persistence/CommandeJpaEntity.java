@@ -26,6 +26,9 @@ public class CommandeJpaEntity {
     @Column(name = "flotte_id")
     private UUID flotteId;
 
+    @Column(name = "submitted_at")
+    private Instant submittedAt;
+
     @Column(name = "accepted_at")
     private Instant acceptedAt;
 
@@ -36,11 +39,13 @@ public class CommandeJpaEntity {
 
     protected CommandeJpaEntity() {}
 
-    public CommandeJpaEntity(UUID id, String clientId, String cleIdempotence, UUID flotteId, Instant acceptedAt) {
+    public CommandeJpaEntity(UUID id, String clientId, String cleIdempotence, UUID flotteId,
+                             Instant submittedAt, Instant acceptedAt) {
         this.id = id;
         this.clientId = clientId;
         this.cleIdempotence = cleIdempotence;
         this.flotteId = flotteId;
+        this.submittedAt = submittedAt;
         this.acceptedAt = acceptedAt;
     }
 
@@ -50,6 +55,7 @@ public class CommandeJpaEntity {
     }
 
     public UUID getFlotteId() { return flotteId; }
+    public Instant getSubmittedAt() { return submittedAt; }
     public Instant getAcceptedAt() { return acceptedAt; }
     public UUID getId() { return id; }
     public String getClientId() { return clientId; }

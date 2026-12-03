@@ -100,7 +100,7 @@ paths:
         L'état de chaque élément est actualisé depuis l'inventaire de slice-service ; s'il est indisponible, le dernier état connu est renvoyé. La commande d'un autre client donne 404.
 
         Codes d'erreur : 400 COMMANDE_ID_INVALIDE ; 404 COMMANDE_INTROUVABLE.
-      operationId: consulter
+      operationId: consulter_1
       parameters:
       - description: Identifiant de la commande (UUID)
         example: 6f1c2a9e-0b7d-4c3e-9a51-8d2e4f6b1a07
@@ -127,6 +127,31 @@ paths:
       summary: Consulter une commande du client (UC-04)
       tags:
       - Commandes
+  /internal/flottes/{flotteId}/ordres/{ordreId}:
+    get:
+      operationId: consulter
+      parameters:
+      - in: path
+        name: flotteId
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - in: path
+        name: ordreId
+        required: true
+        schema:
+          type: string
+          format: uuid
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CommandeResponse"
+          description: OK
+      tags:
+      - ordre-flotte-controller
 components:
   responses:
     CleReutilisee:
@@ -329,6 +354,11 @@ components:
         flotteId:
           type: string
           format: uuid
+        submittedAt:
+          type: string
+          format: date-time
+          description: "Facultatif : heure d'envoi selon le client, conservée pour la mesure d'UC-17"
+          example: 2026-12-02T15:04:05.123Z
         typesService:
           type: array
           items:

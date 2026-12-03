@@ -21,24 +21,26 @@ public class Commande {
     private final List<ElementCommande> elements;
     private final UUID flotteId;
     private final Instant acceptedAt;
+    private final Instant submittedAt;
 
     private Commande(CommandeId id, ClientId clientId, CleIdempotence cle, List<ElementCommande> elements,
-                     UUID flotteId, Instant acceptedAt) {
+                     UUID flotteId, Instant submittedAt, Instant acceptedAt) {
         this.id = Objects.requireNonNull(id, "id");
         this.clientId = Objects.requireNonNull(clientId, "clientId");
         this.cleIdempotence = Objects.requireNonNull(cle, "cleIdempotence");
         this.elements = List.copyOf(elements);
         this.flotteId = flotteId;
+        this.submittedAt = submittedAt;
         this.acceptedAt = acceptedAt;
     }
 
     /** UC-04 : règles de création d'une nouvelle commande. */
     public static Commande creer(ClientId clientId, CleIdempotence cle, List<ElementCommande> elements) {
-        return creer(clientId, cle, elements, null, null);
+        return creer(clientId, cle, elements, null, null, null);
     }
 
     public static Commande creer(ClientId clientId, CleIdempotence cle, List<ElementCommande> elements,
-                                 UUID flotteId, Instant acceptedAt) {
+                                 UUID flotteId, Instant submittedAt, Instant acceptedAt) {
         if (elements == null || elements.isEmpty()) {
             throw new DonneeInvalideException("COMMANDE_VIDE", "Une commande doit contenir au moins un élément");
         }
@@ -49,18 +51,18 @@ public class Commande {
                 }
             }
         }
-        return new Commande(CommandeId.nouveau(), clientId, cle, elements, flotteId, acceptedAt);
+        return new Commande(CommandeId.nouveau(), clientId, cle, elements, flotteId, submittedAt, acceptedAt);
     }
 
     /** Recrée une commande existante depuis la persistance. */
     public static Commande reconstituer(CommandeId id, ClientId clientId, CleIdempotence cle,
                                         List<ElementCommande> elements) {
-        return reconstituer(id, clientId, cle, elements, null, null);
+        return reconstituer(id, clientId, cle, elements, null, null, null);
     }
 
     public static Commande reconstituer(CommandeId id, ClientId clientId, CleIdempotence cle,
-                                         List<ElementCommande> elements, UUID flotteId, Instant acceptedAt) {
-        return new Commande(id, clientId, cle, elements, flotteId, acceptedAt);
+                                         List<ElementCommande> elements, UUID flotteId, Instant submittedAt, Instant acceptedAt) {
+        return new Commande(id, clientId, cle, elements, flotteId, submittedAt, acceptedAt);
     }
 
     /** État global dérivé des éléments (§6.2) : jamais stocké, toujours recalculé. */
@@ -100,6 +102,8 @@ public class Commande {
     }
 
     public UUID flotteId() { return flotteId; }
+    /** Envoi de l'ordre selon l'horloge du client (UC-17) : facultatif, sert à la mesure et jamais à une règle. */
+    public Instant submittedAt() { return submittedAt; }
     public Instant acceptedAt() { return acceptedAt; }
     public CommandeId id() { return id; }
     public ClientId clientId() { return clientId; }

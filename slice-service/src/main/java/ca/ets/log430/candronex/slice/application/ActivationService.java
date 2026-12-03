@@ -102,8 +102,8 @@ public class ActivationService {
             // Étapes 6-7 : traduire la réponse du réseau en transition d'état
             switch (resultat.issue()) {
                 case SUCCES -> service.confirmerActivation(horloge.instant());
-                case ECHEC -> service.echouer(resultat.cause());
-                case INDETERMINE -> service.marquerIndetermine(resultat.cause());
+                case ECHEC -> service.echouer(resultat.cause(), horloge.instant());
+                case INDETERMINE -> service.marquerIndetermine(resultat.cause(), horloge.instant());
             }
             inventaire.sauvegarder(service);
             log.info("[application] résultat de l'activation serviceId={} etat={} delai={} cause={}",
@@ -118,7 +118,7 @@ public class ActivationService {
     }
 
     private void terminerEnEchec(Service service, String cause) {
-        service.echouer(cause);
+        service.echouer(cause, horloge.instant());
         inventaire.sauvegarder(service);
         log.warn("[application] activation en échec serviceId={} cause={}", service.id().valeur(), cause);
     }

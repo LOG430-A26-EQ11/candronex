@@ -3,6 +3,7 @@ package ca.ets.log430.candronex.commande.adapter.in.web;
 import ca.ets.log430.candronex.commande.application.OrdreFlotteService;
 import ca.ets.log430.candronex.commande.application.CommandeService;
 import ca.ets.log430.candronex.commande.application.ResultatCommande;
+import io.swagger.v3.oas.annotations.media.Schema;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotEmpty;
@@ -18,6 +19,7 @@ import org.springframework.web.bind.annotation.RequestHeader;
 import org.springframework.web.bind.annotation.RestController;
 
 import java.net.URI;
+import java.time.Instant;
 import java.util.List;
 import java.util.UUID;
 
@@ -41,6 +43,7 @@ public class OrdreFlotteController {
                 jeton.getClaimAsString("azp"),
                 cleIdempotence,
                 requete.flotteId(),
+                requete.submittedAt(),
                 requete.typesService());
 
         CommandeResponse corps = CommandeResponse.depuis(resultat.commande());
@@ -63,5 +66,7 @@ public class OrdreFlotteController {
 
     public record OrdreFlotteRequest(
             @NotNull UUID flotteId,
-            @NotEmpty List<@NotBlank String> typesService) {}
+            @NotEmpty List<@NotBlank String> typesService,
+            @Schema(description = "Facultatif : heure d'envoi selon le client, conservée pour la mesure d'UC-17",
+                    example = "2026-12-02T15:04:05.123Z") Instant submittedAt) {}
 }

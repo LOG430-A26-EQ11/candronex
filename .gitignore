@@ -3,3 +3,5 @@ target/
 *.iml
 .vscode/
 .env
+k6/resultats/uc17/*-essai/
+__pycache__/

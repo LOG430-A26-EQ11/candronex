@@ -67,3 +67,4 @@ candronex:
     latence-max-ms: ${MOCK_LATENCE_MAX_MS:1500}
     taux-echec: ${MOCK_TAUX_ECHEC:0.0}             # 0.0 = 0 %, 1.0 = 100 %
     delai-attente-ms: ${MOCK_DELAI_ATTENTE_MS:5000}  # au-delà : issue indéterminée
+    graine: ${MOCK_GRAINE:}                        # vide = hasard libre ; fixée = mêmes latences et pannes (banc A/B)

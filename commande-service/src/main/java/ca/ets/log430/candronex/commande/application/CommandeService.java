@@ -52,15 +52,17 @@ public class CommandeService {
     /** UC-04 : commander les services d'un drone ; UC-06 est déclenché pour chaque élément. */
     public ResultatCommande passer(PasserCommandeCommand commande) {
         return passer(new ClientId(commande.clientId()), new CleIdempotence(commande.cleIdempotence()),
-                null, List.of(), () -> commande.elements() == null ? List.of() : commande.elements());
+                null, null, List.of(), () -> commande.elements() == null ? List.of() : commande.elements());
     }
 
-    ResultatCommande passerOrdreFlotte(String clientId, String cle, UUID flotteId, List<String> typesService,
+    ResultatCommande passerOrdreFlotte(String clientId, String cle, UUID flotteId, Instant submittedAt,
+                                       List<String> typesService,
                                        Supplier<List<PasserCommandeCommand.Element>> construireElements) {
-        return passer(new ClientId(clientId), new CleIdempotence(cle), flotteId, typesService, construireElements);
+        return passer(new ClientId(clientId), new CleIdempotence(cle), flotteId, submittedAt, typesService,
+                construireElements);
     }
 
-    private ResultatCommande passer(ClientId clientId, CleIdempotence cle, UUID flotteId,
+    private ResultatCommande passer(ClientId clientId, CleIdempotence cle, UUID flotteId, Instant submittedAt,
                                      List<String> typesService,
                                      Supplier<List<PasserCommandeCommand.Element>> construireElements) {
         Optional<Commande> existante = commandeRepository.trouverParCle(clientId, cle);
@@ -74,7 +76,7 @@ public class CommandeService {
                 .map(demande -> creerElement(clientId, demande))
                 .toList();
 
-        Commande nouvelle = Commande.creer(clientId, cle, elements, flotteId, horloge.instant());
+        Commande nouvelle = Commande.creer(clientId, cle, elements, flotteId, submittedAt, horloge.instant());
         Commande enregistree = commandeRepository.enregistrerSiAbsent(nouvelle);
         if (!enregistree.id().equals(nouvelle.id())) {
             // Deux requêtes simultanées avec la même clé : l'autre a été enregistrée la première

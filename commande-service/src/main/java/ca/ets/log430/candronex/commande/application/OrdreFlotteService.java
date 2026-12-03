@@ -5,6 +5,7 @@ import ca.ets.log430.candronex.commun.domaine.DonneeInvalideException;
 import ca.ets.log430.candronex.commun.domaine.RessourceIntrouvableException;
 import org.springframework.stereotype.Service;
 
+import java.time.Instant;
 import java.util.List;
 import java.util.UUID;
 
@@ -20,8 +21,8 @@ public class OrdreFlotteService {
     }
 
     public ResultatCommande passer(String clientId, String cleIdempotence,
-                                    UUID flotteId, List<String> typesService) {
-        return commandeService.passerOrdreFlotte(clientId, cleIdempotence, flotteId, typesService,
+                                    UUID flotteId, Instant submittedAt, List<String> typesService) {
+        return commandeService.passerOrdreFlotte(clientId, cleIdempotence, flotteId, submittedAt, typesService,
                 () -> construireElements(flotteId, typesService));
     }
 

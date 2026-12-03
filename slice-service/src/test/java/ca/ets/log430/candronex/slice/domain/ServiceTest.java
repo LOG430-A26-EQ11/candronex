@@ -17,6 +17,7 @@ class ServiceTest {
 
     static final ConfigurationSlice C2 = new ConfigurationSlice(2, "000001", "c2", 7, 2, "20 Mbps", "20 Mbps");
     static final Instant ACCEPTEE = Instant.parse("2026-10-29T12:00:00Z");
+    static final Instant FIN = ACCEPTEE.plusMillis(900);
 
     private Service nouveauService() {
         return Service.demander(new OrigineCommande(UUID.randomUUID(), UUID.randomUUID()),
@@ -30,8 +31,8 @@ class ServiceTest {
             case EN_ATTENTE -> { }
             case EN_ACTIVATION -> s.demarrerActivation();
             case ACTIF -> { s.demarrerActivation(); s.confirmerActivation(ACCEPTEE.plusMillis(800)); }
-            case ECHEC -> { s.demarrerActivation(); s.echouer("échec simulé"); }
-            case ECHEC_INDETERMINE -> { s.demarrerActivation(); s.marquerIndetermine("délai dépassé"); }
+            case ECHEC -> { s.demarrerActivation(); s.echouer("échec simulé", FIN); }
+            case ECHEC_INDETERMINE -> { s.demarrerActivation(); s.marquerIndetermine("délai dépassé", FIN); }
         }
         return s;
     }
@@ -62,7 +63,7 @@ class ServiceTest {
     void droneIntrouvableFaitEchouerAvantToutAppelAuReseau() { // EN_ATTENTE -> ECHEC
         Service s = nouveauService();
 
-        s.echouer("drone introuvable");
+        s.echouer("drone introuvable", FIN);
 
         assertThat(s.etat()).isEqualTo(EtatService.ECHEC);
         assertThat(s.causeEchec()).contains("drone introuvable");
@@ -72,7 +73,7 @@ class ServiceTest {
     void erreurDuReseauDonneUnEchecCertainAvecSaCause() { // EN_ACTIVATION -> ECHEC
         Service s = serviceA(EtatService.EN_ACTIVATION);
 
-        s.echouer("échec simulé");
+        s.echouer("échec simulé", FIN);
 
         assertThat(s.etat()).isEqualTo(EtatService.ECHEC);
         assertThat(s.causeEchec()).contains("échec simulé");
@@ -83,7 +84,7 @@ class ServiceTest {
     void delaiDepasseDonneUnEchecIndetermine() { // EN_ACTIVATION -> ECHEC_INDETERMINE
         Service s = serviceA(EtatService.EN_ACTIVATION);
 
-        s.marquerIndetermine("délai dépassé");
+        s.marquerIndetermine("délai dépassé", FIN);
 
         assertThat(s.etat()).isEqualTo(EtatService.ECHEC_INDETERMINE);
     }
@@ -111,7 +112,7 @@ class ServiceTest {
     void unServiceTermineNePeutPlusEchouer(EtatService etat) {
         Service s = serviceA(etat);
 
-        assertThatThrownBy(() -> s.echouer("autre cause")).isInstanceOf(TransitionInvalideException.class);
+        assertThatThrownBy(() -> s.echouer("autre cause", FIN)).isInstanceOf(TransitionInvalideException.class);
         assertThat(s.etat()).isEqualTo(etat);
     }
 
@@ -120,8 +121,19 @@ class ServiceTest {
     void seulUnAppelAuReseauEnCoursPeutDevenirIndetermine(EtatService etat) {
         Service s = serviceA(etat);
 
-        assertThatThrownBy(() -> s.marquerIndetermine("délai dépassé"))
+        assertThatThrownBy(() -> s.marquerIndetermine("délai dépassé", FIN))
                 .isInstanceOf(TransitionInvalideException.class);
+    }
+
+    /** UC-17 : sans heure de fin pour les échecs, la fin d'un ordre avec pannes serait impossible à calculer. */
+    @ParameterizedTest
+    @EnumSource(EtatService.class)
+    void touteIssueTerminaleAUneHeureDeFinEtSeulUnActifAUneHeureDeConfiguration(EtatService etat) {
+        Service s = serviceA(etat);
+
+        boolean termine = etat != EtatService.EN_ATTENTE && etat != EtatService.EN_ACTIVATION;
+        assertThat(s.completedAt().isPresent()).isEqualTo(termine);
+        assertThat(s.activatedAt().isPresent()).isEqualTo(etat == EtatService.ACTIF);
     }
 
     @Test

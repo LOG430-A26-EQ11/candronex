@@ -23,11 +23,12 @@ public class Service {
     private final Instant acceptedAt;
     private EtatService etat;
     private Instant activatedAt;
+    private Instant completedAt;
     private String causeEchec;
 
     private Service(ServiceId id, OrigineCommande origine, ClientId clientId, DroneId droneId, String typeService,
                     ConfigurationSlice configuration, Instant acceptedAt, EtatService etat,
-                    Instant activatedAt, String causeEchec) {
+                    Instant activatedAt, Instant completedAt, String causeEchec) {
         this.id = Objects.requireNonNull(id, "id");
         this.origine = Objects.requireNonNull(origine, "origine");
         this.clientId = Objects.requireNonNull(clientId, "clientId");
@@ -37,6 +38,7 @@ public class Service {
         this.acceptedAt = Objects.requireNonNull(acceptedAt, "acceptedAt");
         this.etat = Objects.requireNonNull(etat, "etat");
         this.activatedAt = activatedAt;
+        this.completedAt = completedAt;
         this.causeEchec = causeEchec;
     }
 
@@ -44,15 +46,16 @@ public class Service {
     public static Service demander(OrigineCommande origine, ClientId clientId, DroneId droneId, String typeService,
                                    ConfigurationSlice configuration, Instant acceptedAt) {
         return new Service(ServiceId.nouveau(), origine, clientId, droneId, typeService, configuration,
-                acceptedAt, EtatService.EN_ATTENTE, null, null);
+                acceptedAt, EtatService.EN_ATTENTE, null, null, null);
     }
 
     /** Recrée un service existant depuis la persistance, sans réappliquer les règles. */
     public static Service reconstituer(ServiceId id, OrigineCommande origine, ClientId clientId, DroneId droneId,
                                        String typeService, ConfigurationSlice configuration, Instant acceptedAt,
-                                       EtatService etat, Instant activatedAt, String causeEchec) {
+                                       EtatService etat, Instant activatedAt, Instant completedAt,
+                                       String causeEchec) {
         return new Service(id, origine, clientId, droneId, typeService, configuration,
-                acceptedAt, etat, activatedAt, causeEchec);
+                acceptedAt, etat, activatedAt, completedAt, causeEchec);
     }
 
     /**
@@ -69,25 +72,28 @@ public class Service {
         exigerEtat(EtatService.EN_ACTIVATION, "confirmer l'activation");
         etat = EtatService.ACTIF;
         activatedAt = Objects.requireNonNull(maintenant, "maintenant");
+        completedAt = maintenant;
     }
 
     /**
      * EN_ATTENTE -> ECHEC (drone introuvable) ou EN_ACTIVATION -> ECHEC (erreur réseau, réseau injoignable).
      * Échec certain : aucune configuration n'a été appliquée.
      */
-    public void echouer(String cause) {
+    public void echouer(String cause, Instant maintenant) {
         if (etat != EtatService.EN_ATTENTE && etat != EtatService.EN_ACTIVATION) {
             throw new TransitionInvalideException(etat, "faire échouer");
         }
         etat = EtatService.ECHEC;
         causeEchec = Objects.requireNonNull(cause, "cause");
+        completedAt = Objects.requireNonNull(maintenant, "maintenant");
     }
 
     /** EN_ACTIVATION -> ECHEC_INDETERMINE : délai dépassé, la configuration a peut-être été appliquée. */
-    public void marquerIndetermine(String cause) {
+    public void marquerIndetermine(String cause, Instant maintenant) {
         exigerEtat(EtatService.EN_ACTIVATION, "marquer comme indéterminé");
         etat = EtatService.ECHEC_INDETERMINE;
         causeEchec = Objects.requireNonNull(cause, "cause");
+        completedAt = Objects.requireNonNull(maintenant, "maintenant");
     }
 
     /** Délai d'activation (activatedAt - acceptedAt), connu seulement une fois le service actif. */
@@ -114,5 +120,7 @@ public class Service {
     public Instant acceptedAt() { return acceptedAt; }
     public EtatService etat() { return etat; }
     public Optional<Instant> activatedAt() { return Optional.ofNullable(activatedAt); }
+    /** Fin du traitement, quelle que soit l'issue (ACTIF, ECHEC, ECHEC_INDETERMINE) ; la dernière d'un ordre est sa fin. */
+    public Optional<Instant> completedAt() { return Optional.ofNullable(completedAt); }
     public Optional<String> causeEchec() { return Optional.ofNullable(causeEchec); }
 }

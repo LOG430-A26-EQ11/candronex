@@ -89,10 +89,13 @@ class CommandeIntegrationTest {
                 .header("Idempotency-Key", cle)
                 .contentType(MediaType.APPLICATION_JSON)
                 .content("""
-                        {"flotteId":"%s","typesService":["C2","IMAGERIE"]}
+                        {"flotteId":"%s","typesService":["C2","IMAGERIE"],"submittedAt":"2026-12-02T15:04:05.123Z"}
                         """.formatted(flotteId));
         String ordreId = champ(mvc.perform(requete).andExpect(status().isCreated())
                 .andExpect(jsonPath("$.elements.length()").value(4)), "$.commandeId");
+
+        assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM commande WHERE cle_idempotence = ? AND accepted_at IS NOT NULL "
+                + "AND submitted_at = TIMESTAMP WITH TIME ZONE '2026-12-02 15:04:05.123+00'", Integer.class, cle)).isEqualTo(1);
 
         when(consultationFlotte.trouverDrones(flotteId)).thenReturn(Optional.of(List.of("DRONE-600")));
         mvc.perform(requete).andExpect(status().isOk())

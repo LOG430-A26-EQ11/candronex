@@ -5,7 +5,13 @@ import ca.ets.log430.candronex.slice.domain.IdentiteReseau;
 import ca.ets.log430.candronex.slice.domain.ResultatProvisionnement.Issue;
 import org.junit.jupiter.api.Test;
 
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.List;
+import java.util.Map;
 import java.util.Random;
+import java.util.TreeMap;
+import java.util.stream.IntStream;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
@@ -61,6 +67,52 @@ class MockOpen5GSAdapterTest {
         long dureeMs = (System.nanoTime() - debut) / 1_000_000;
 
         assertThat(dureeMs).isBetween(20L, 200L);   // borne haute large : la machine de test peut être lente
+    }
+
+    /** Banc A ↔ B : même drone + même service = même tirage, même si les appels arrivent dans un autre ordre. */
+    @Test
+    void aGraineEgaleLesPannesNeDependentPasDeLOrdreDArrivee() {
+        List<String> imsis = new ArrayList<>(IntStream.range(0, 400).mapToObj(i -> "20893%010d".formatted(i)).toList());
+        Map<String, Issue> a = issues(new MockOpen5GSAdapter(0, 0, 0.05, 1000, 7L), imsis);
+        Collections.shuffle(imsis, new Random(1));
+        Map<String, Issue> b = issues(new MockOpen5GSAdapter(0, 0, 0.05, 1000, 7L), imsis);
+        Map<String, Issue> autreGraine = issues(new MockOpen5GSAdapter(0, 0, 0.05, 1000, 8L), imsis);
+
+        assertThat(b).isEqualTo(a);
+        assertThat(autreGraine).isNotEqualTo(a);
+        assertThat(Collections.frequency(a.values(), Issue.ECHEC)).isBetween(8, 36);   // autour de 5 % de 400
+    }
+
+    @Test
+    void aGraineEgaleLesLatencesSontIdentiquesEtRestentDansLIntervalle() {
+        MockOpen5GSAdapter a = new MockOpen5GSAdapter(300, 1500, 0.0, 5000, 7L);
+        MockOpen5GSAdapter b = new MockOpen5GSAdapter(300, 1500, 0.0, 5000, 7L);
+
+        List<Long> latences = IntStream.range(0, 200).mapToObj(i -> new IdentiteReseau("20893%010d".formatted(i)))
+                .map(drone -> a.tirer(drone, C2).latenceMs()).toList();
+
+        assertThat(IntStream.range(0, 200).mapToObj(i -> new IdentiteReseau("20893%010d".formatted(i)))
+                .map(drone -> b.tirer(drone, C2).latenceMs()).toList()).isEqualTo(latences);
+        assertThat(latences).allMatch(l -> l >= 300 && l <= 1500);
+        assertThat(latences.stream().distinct().count()).isGreaterThan(100);
+    }
+
+    /** Une reprise (version B) doit pouvoir réussir : elle avance dans la séquence au lieu de rejouer la même panne. */
+    @Test
+    void uneNouvelleTentativeAvanceDansLaSequenceReproductible() {
+        MockOpen5GSAdapter a = new MockOpen5GSAdapter(0, 0, 0.5, 1000, 7L);
+        MockOpen5GSAdapter b = new MockOpen5GSAdapter(0, 0, 0.5, 1000, 7L);
+
+        List<Issue> sequence = IntStream.range(0, 30).mapToObj(i -> a.appliquer(ABONNE, C2).issue()).toList();
+
+        assertThat(sequence).contains(Issue.SUCCES, Issue.ECHEC);
+        assertThat(IntStream.range(0, 30).mapToObj(i -> b.appliquer(ABONNE, C2).issue()).toList()).isEqualTo(sequence);
+    }
+
+    private static Map<String, Issue> issues(MockOpen5GSAdapter reseau, List<String> imsis) {
+        Map<String, Issue> issues = new TreeMap<>();
+        imsis.forEach(imsi -> issues.put(imsi, reseau.appliquer(new IdentiteReseau(imsi), C2).issue()));
+        return issues;
     }
 
     @Test

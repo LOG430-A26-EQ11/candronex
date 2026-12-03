@@ -33,6 +33,7 @@ public class ServiceJpaEntity {
     @Column(nullable = false) private String etat;
     @Column(name = "accepted_at", nullable = false) private Instant acceptedAt;
     @Column(name = "activated_at") private Instant activatedAt;
+    @Column(name = "completed_at") private Instant completedAt;
     @Column(name = "cause_echec") private String causeEchec;
 
     protected ServiceJpaEntity() {}
@@ -40,7 +41,7 @@ public class ServiceJpaEntity {
     public ServiceJpaEntity(UUID id, UUID commandeId, UUID elementId, String clientId, String droneId,
                             String typeService, int sst, String sd, String dnn, int fiveQi, int arp,
                             String ambrMontant, String ambrDescendant, String etat,
-                            Instant acceptedAt, Instant activatedAt, String causeEchec) {
+                            Instant acceptedAt, Instant activatedAt, Instant completedAt, String causeEchec) {
         this.id = id;
         this.commandeId = commandeId;
         this.elementId = elementId;
@@ -57,6 +58,7 @@ public class ServiceJpaEntity {
         this.etat = etat;
         this.acceptedAt = acceptedAt;
         this.activatedAt = activatedAt;
+        this.completedAt = completedAt;
         this.causeEchec = causeEchec;
     }
 
@@ -76,5 +78,6 @@ public class ServiceJpaEntity {
     public String getEtat() { return etat; }
     public Instant getAcceptedAt() { return acceptedAt; }
     public Instant getActivatedAt() { return activatedAt; }
+    public Instant getCompletedAt() { return completedAt; }
     public String getCauseEchec() { return causeEchec; }
 }
