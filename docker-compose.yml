@@ -17,6 +17,7 @@ services:
       SLICE_SERVICE_CLIENT_SECRET: ${SLICE_SERVICE_CLIENT_SECRET}
     volumes:
       - ./keycloak/realm-candronex.json:/opt/keycloak/data/import/realm-candronex.json:ro
+      - donnees-keycloak:/opt/keycloak/data/h2
     ports:
       - "8081:8080"
     healthcheck:
@@ -278,3 +279,4 @@ volumes:
   donnees-commande:
   donnees-slice:
   donnees-kafka:
+  donnees-keycloak:
