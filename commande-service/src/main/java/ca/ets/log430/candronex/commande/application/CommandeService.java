@@ -76,8 +76,9 @@ public class CommandeService {
 
         List<PasserCommandeCommand.Element> demandes = construireElements.get();
 
+        Set<DroneId> dronesVerifies = new java.util.HashSet<>();
         List<ElementCommande> elements = demandes.stream()
-                .map(demande -> creerElement(clientId, demande))
+                .map(demande -> creerElement(clientId, demande, dronesVerifies))
                 .toList();
 
         Commande nouvelle = Commande.creer(clientId, cle, elements, flotteId, submittedAt, horloge.instant());
@@ -155,15 +156,18 @@ public class CommandeService {
         commande.refleterEtatsDesServices(etats);
     }
 
-    private ElementCommande creerElement(ClientId clientId, PasserCommandeCommand.Element demande) {
+    private ElementCommande creerElement(ClientId clientId, PasserCommandeCommand.Element demande,
+                                          Set<DroneId> dronesVerifies) {
         DroneId droneId = new DroneId(demande.droneId());
         TypeService type = new TypeService(demande.typeService());
 
         // Flux 2a et 2b : le drone doit exister, appartenir au client et être actif (drone-service)
-        DroneVerifie drone = verificationDrone.verifier(clientId, droneId)
-                .orElseThrow(() -> new DroneNonTrouveException(droneId));
-        if (!drone.estActif()) {
-            throw new DroneNonEligibleException(droneId, drone.statut());
+        if (!"KAFKA".equalsIgnoreCase(modeActivation) || dronesVerifies.add(droneId)) {
+            DroneVerifie drone = verificationDrone.verifier(clientId, droneId)
+                    .orElseThrow(() -> new DroneNonTrouveException(droneId));
+            if (!drone.estActif()) {
+                throw new DroneNonEligibleException(droneId, drone.statut());
+            }
         }
 
         // Flux 3a : le service doit exister ; ses caractéristiques sont COPIÉES (figées)
