@@ -1,0 +1,77 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="dark">
+<title>CanDroneX · Fleet &amp; Saga</title>
+<link rel="stylesheet" href="/style.css">
+<script defer src="/app.js"></script>
+</head>
+<body>
+<aside>
+  <div class="brand"><span aria-hidden="true">◈</span><div>CanDroneX<small>Fleet &amp; Saga</small></div></div>
+  <nav aria-label="Menu principal">
+    <a href="#dashboard">Dashboard</a><a href="#drones">Drones</a><a href="#flottes">Flottes</a>
+    <a href="#commandes">Commandes</a><a href="#suivi">Suivi des configurations</a>
+    <a href="#kafka">Événements Kafka</a><a href="#5g">Connectivité 5G</a><a href="#observabilite">Observabilité</a>
+  </nav>
+  <footer>LOG430 · Phase 3</footer>
+</aside>
+<main>
+<header><div><p class="eyebrow">Console de démonstration</p><h1 id="title">Dashboard</h1></div><div class="identity"><span id="stream-status" class="badge">Hors ligne</span><span id="identity"></span><button id="logout" hidden>Déconnexion</button></div></header>
+<p id="notice" role="status" hidden></p>
+<section id="login" class="panel">
+  <h2>Connexion Keycloak</h2><p>Utilisez les identifiants de votre client B2B.</p>
+  <form id="login-form"><label>Client<input name="clientId" autocomplete="username" required></label><label>Secret<input name="secret" type="password" autocomplete="current-password" required></label><button class="primary">Connexion</button></form>
+</section>
+<div id="workspace" hidden>
+  <section id="dashboard" class="view">
+    <div class="hero panel"><p class="eyebrow">UC-16 · UC-17 · UC-19</p><h2>Configurer une flotte</h2><p>Préparez dix drones, soumettez un ordre de configuration et suivez sa progression en direct.</p>
+      <form id="demo-form"><label>Nom de la nouvelle flotte<input name="nom" placeholder="Flotte de démonstration" required></label><button class="primary">Créer 10 drones et leur flotte</button></form>
+      <p id="demo-progress" role="status"></p>
+      <label>Flotte existante<select id="demo-fleet"></select></label>
+    </div>
+    <div id="demo-order"></div><div id="demo-projection"></div><div id="demo-events"></div>
+  </section>
+  <section id="drones" class="view" hidden>
+    <div class="grid">
+      <article class="panel"><h2>Enregistrer un drone</h2><form id="drone-create"><label>Identifiant<input name="droneId" pattern="[A-Za-z0-9\-]{1,64}" required></label><label>IMSI<input name="imsi" pattern="[0-9]{15}" required></label><label>ICCID<input name="iccid" pattern="[0-9]{19,20}" required></label><label>Type SIM<select name="typeSim"><option>ESIM</option><option>SIM</option></select></label><button class="primary">Enregistrer</button></form></article>
+      <article class="panel"><h2>Consulter ou préparer</h2><form id="drone-find"><label>Identifiant du drone<input name="id" required></label><button>Consulter</button></form><form id="drone-batch"><label>Nombre de drones<select name="size"><option>10</option><option>50</option><option>100</option></select></label><button>Enregistrer le lot</button></form><p id="batch-progress" role="status"></p><p>IMSI et ICCID sont masqués dans les réponses B2B. Les services par drone apparaissent dans le suivi des ordres.</p></article>
+    </div>
+    <article class="panel"><h2>Drones consultés</h2><div class="toolbar"><label>Rechercher<input id="drone-search" type="search"></label><label>Statut<select id="drone-status"><option value="">Tous</option><option>ACTIF</option><option>SUSPENDU</option><option>RETIRE</option></select></label><button id="select-drones">Sélectionner les résultats</button></div><div id="drone-table"></div></article>
+  </section>
+  <section id="flottes" class="view" hidden>
+    <div class="grid">
+      <article class="panel"><h2>Créer une flotte</h2><form id="fleet-create"><label>Nom<input name="nom" required></label><label>Drones existants<textarea name="ids" placeholder="Identifiants séparés par des virgules"></textarea></label><p id="fleet-selection"></p><button class="primary">Créer</button></form></article>
+      <article class="panel"><h2>Consulter une flotte</h2><form id="fleet-find"><label>Identifiant de la flotte<input name="id" required></label><button>Consulter</button></form><label>Flottes consultées<select id="fleet-select"></select></label></article>
+    </div>
+    <article id="fleet-detail" class="panel" hidden><h2 id="fleet-name"></h2><p id="fleet-meta"></p><form id="membership"><label>Identifiant du drone<input name="id" required></label><button value="PUT">Ajouter</button><button value="DELETE">Retirer</button></form><div id="fleet-members"></div><h3>Ordres retrouvés</h3><div id="fleet-orders"></div></article>
+  </section>
+  <section id="commandes" class="view" hidden>
+    <div id="commands-order"></div>
+    <article class="panel"><h2>Consulter un ordre et agir</h2><form id="order-find"><label>Identifiant de l’ordre<input name="id" required></label><button>Consulter</button></form><div id="order-history"></div><div id="order-content"></div>
+      <form id="lifecycle" hidden><label>IDs des éléments<textarea name="ids" placeholder="Vide = commande entière"></textarea></label><label>Motif d’annulation<input name="motif"></label><button value="reprise">Reprendre les échecs</button><button value="annulation" class="danger">Annuler</button></form><pre id="cycle-response" hidden></pre>
+    </article>
+  </section>
+  <section id="suivi" class="view" hidden>
+    <article class="panel"><h2>Rechercher une projection</h2><form id="track-form"><label>ID flotte<input name="fleet" required></label><label>ID ordre<input name="order" required></label><button>Suivre</button></form></article>
+    <div id="track-projection"></div>
+  </section>
+  <section id="kafka" class="view" hidden><div id="all-events"></div></section>
+  <section id="5g" class="view" hidden>
+    <article class="panel"><h2>Disponibilité des drones</h2><p>Les états CONNECTED et READY proviennent de Fleet Management. Le simulateur identifie les drones par IMSI et ne vérifie pas leur appartenance à un client B2B. Les commandes d’alimentation restent dans les interfaces du simulateur.</p><a href="#suivi">Choisir un ordre à suivre</a></article>
+    <div id="network-projection"></div>
+  </section>
+  <section id="observabilite" class="view" hidden>
+    <article class="panel"><h2>Mesures de cette session</h2><p>Fenêtre locale du dashboard. Les mesures officielles de charge sont produites par le banc k6.</p><div id="metrics" class="stats"></div></article>
+    <article class="panel"><h2>Outils de la plateforme</h2><div class="links"><a href="http://localhost:3000" target="_blank" rel="noopener">Grafana ↗</a><a href="http://localhost:9090" target="_blank" rel="noopener">Prometheus ↗</a><a href="http://localhost:16686" target="_blank" rel="noopener">Jaeger ↗</a></div></article>
+  </section>
+</div>
+</main>
+<template id="order-template"><article class="panel"><h2>Soumettre un ordre UC-17</h2><form class="submit-order"><label>Identifiant de la flotte<input name="fleet" required></label><label class="check"><input name="c2" type="checkbox" checked> C2 / URLLC</label><label class="check"><input name="image" type="checkbox" checked> Imagerie / eMBB</label><button class="primary">Soumettre</button><button type="button" class="retry-order" disabled>Réessayer la même demande</button></form><p class="pending-order"></p><div class="order-result stats"></div></article></template>
+<template id="projection-template"><article class="panel projection"><h2>Suivi UC-19</h2><p class="projection-message">Sélectionnez un ordre de flotte.</p><div class="projection-data" hidden><div class="progress-line"><strong class="progress-label"></strong><progress max="100"></progress></div><div class="stats counters"></div><div class="toolbar"><label>Configuration<select class="config-filter"><option value="">Toutes</option><option>FAILED</option><option>INDETERMINATE</option><option>CONFIGURED</option><option>CANCELLED</option><option>COMPENSATED</option><option>COMPENSATION_FAILED</option></select></label><label>Disponibilité<select class="ready-filter"><option value="">Toutes</option><option value="true">READY</option><option value="false">NOT_READY</option></select></label><button class="previous">Précédente</button><button class="next">Suivante</button><span class="page-label"></span></div><div class="projection-table"></div></div></article></template>
+<template id="events-template"><article class="panel"><h2>Chronologie Kafka</h2><p class="saga"></p><div class="toolbar event-filters"><label>Commande<input name="commandeId" type="search"></label><label>Flotte<input name="flotteId" type="search"></label><label>Drone<input name="droneId" type="search"></label><label>Topic<input name="topic" type="search"></label><label>Type<input name="eventType" type="search"></label></div><div class="events-table"></div></article></template>
+<dialog id="raw"><form method="dialog"><button>Fermer</button></form><h2>Événement Kafka</h2><pre id="raw-meta"></pre><pre id="raw-json"></pre><div id="service-detail"></div></dialog>
+</body>
+</html>

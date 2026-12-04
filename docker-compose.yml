@@ -23,6 +23,17 @@ x-otel: &otel
   OTEL_LOGS_EXPORTER: none
 
 services:
+  demo-dashboard:
+    profiles: [demo]
+    build: ./demo-dashboard
+    networks: [public]
+    ports:
+      - "127.0.0.1:${DEMO_DASHBOARD_PORT:-8092}:8092"
+    environment:
+      DEMO_GATEWAY: http://api-gateway:8080
+      DEMO_KEYCLOAK: http://keycloak:8080
+      DEMO_KAFKA: kafka-saga:19092
+
   keycloak:
     networks: [public]
     image: quay.io/keycloak/keycloak:26.0
