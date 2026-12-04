@@ -1,0 +1,14 @@
+{
+  "variant": null,
+  "fleet_size": null,
+  "run_id": null,
+  "commit": null,
+  "base_url": null,
+  "keycloak_url": null,
+  "client_id": "inspectra-demo",
+  "poll_timeout_s": null,
+  "poll_interval_s": null,
+  "test_environment_confirmed": false,
+  "reset_verified": false,
+  "mock_restarted": false
+}

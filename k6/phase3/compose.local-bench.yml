@@ -1,0 +1,9 @@
+# Surcharge de test local uniquement, appliquée APRÈS k6/compose.banc.yml.
+# Ne change pas le déploiement de l'équipe. Les ports restent sur loopback.
+services:
+  keycloak:
+    ports: !override ["127.0.0.1:8081:8080"]
+  api-gateway:
+    ports: !override ["127.0.0.1:8088:8080"]
+  prometheus:
+    ports: !override ["127.0.0.1:9090:9090"]

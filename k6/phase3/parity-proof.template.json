@@ -1,0 +1,18 @@
+{
+  "A_commit": null,
+  "B_commit": null,
+  "reviewed": false,
+  "reviewed_by": null,
+  "conditions": {
+    "same_host_and_effective_budget": {"confirmed": false, "evidence": null},
+    "pdu_disabled_both": {"confirmed": false, "evidence": null},
+    "consumer_parallelism_aligned": {"confirmed": false, "evidence": null},
+    "broker_in_B_budget": {"confirmed": false, "evidence": null},
+    "same_db_version_and_initial_data": {"confirmed": false, "evidence": null},
+    "same_mock_behaviour_and_cost": {"confirmed": false, "evidence": null},
+    "same_network_identities_and_attempt_policy": {"confirmed": false, "evidence": null},
+    "same_workload_and_instrumentation": {"confirmed": false, "evidence": null},
+    "reset_and_warmup_verified": {"confirmed": false, "evidence": null},
+    "clock_consistency": {"confirmed": false, "evidence": null}
+  }
+}

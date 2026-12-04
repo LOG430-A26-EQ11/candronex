@@ -1,0 +1,10 @@
+{
+  "decision": "C",
+  "status": "planned",
+  "reference_concurrency": 16,
+  "network_timeout_ms": 5000,
+  "additional_concurrency": [32, 64],
+  "variants": ["A", "B"],
+  "rule": "Comparer A/B à chaque niveau, sans changer les autres conditions. La référence reste 16. Les débits des essais complémentaires sont à choisir après caractérisation initiale.",
+  "executed": false
+}
