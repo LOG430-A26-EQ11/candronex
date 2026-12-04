@@ -1,0 +1,4 @@
+# Additional local test-only access to Jaeger; never expose outside loopback.
+services:
+  jaeger:
+    ports: !override ["127.0.0.1:16686:16686"]
