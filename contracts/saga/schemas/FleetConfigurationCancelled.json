@@ -88,6 +88,10 @@
     "tracestate": {
       "type": "string",
       "maxLength": 512
+    },
+    "revision": {
+      "type": "integer",
+      "minimum": 1
     }
   }
 }

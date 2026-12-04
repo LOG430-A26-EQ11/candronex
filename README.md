@@ -115,6 +115,15 @@ pour filtrer le détail en conservant les compteurs de la flotte entière.
 Kafka livre au moins une fois. Les consommateurs dédupliquent par identité
 d'événement ou d'élément, et les projections rejettent les révisions anciennes.
 Les schémas et le document AsyncAPI se trouvent dans `contracts/saga`.
+Commande publie `FleetConfigurationAccepted` une fois par ordre de flotte,
+puis `FleetConfigurationProgressed` pour les résultats intermédiaires.
+`processedElements / totalElements` compte les éléments dans un état terminal.
+La clôture indique le résultat final. Ces notifications utilisent l'identifiant
+de commande comme clé Kafka. La version agrégée additionne les révisions des
+éléments en partant de zéro pour chaque élément sans résultat. L'événement
+d'acceptation a la révision 0 et une causalité
+nulle. Les événements d'activation par élément continuent d'alimenter Slice et
+la projection UC-19.
 
 ### Migrations Flyway
 

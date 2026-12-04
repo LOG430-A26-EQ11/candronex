@@ -3,11 +3,11 @@
   "info": {
     "title": "CanDroneX - Saga Phase 3",
     "version": "1.0.0",
-    "description": "Contrat du flux de configuration. Les événements historiques restent acceptés; traceId et causationId doivent être complétés par le chantier observabilité."
+    "description": "Contrat de la saga. La version 1 conserve les champs et types existants et admet les nouveaux champs facultatifs. Une rupture de compatibilité exige un nouveau contrat et un canal versionné. correlationId identifie l'ordre et causationId identifie le message déclencheur lorsqu'il existe."
   },
   "servers": {
     "kafka": {
-      "host": "kafka:19092",
+      "host": "kafka-saga:19092",
       "protocol": "kafka"
     },
     "simulateur": {
@@ -37,11 +37,19 @@
         },
         "FleetConfigurationCancelled": {
           "$ref": "#/components/messages/FleetConfigurationCancelled"
+        },
+        "FleetConfigurationAccepted": {
+          "$ref": "#/components/messages/FleetConfigurationAccepted"
+        },
+        "FleetConfigurationProgressed": {
+          "$ref": "#/components/messages/FleetConfigurationProgressed"
         }
-      }
+      },
+      "description": "Les evenements de flotte utilisent commandeId comme cle Kafka. Les messages par element gardent leur cle existante (droneId ou UUID derive du couple drone/type selon la configuration). Aucun ordre global entre partitions et topics."
     },
     "activation": {
       "address": "candronex.activation.v1",
+      "description": "Slice publie les résultats par élément, avec droneId comme clé Kafka. Commande et Fleet appliquent la révision de chaque élément indépendamment.",
       "messages": {
         "ServiceConfigurationStarted": {
           "$ref": "#/components/messages/ServiceConfigurationStarted"
@@ -104,6 +112,12 @@
         },
         {
           "$ref": "#/channels/commandes/messages/FleetConfigurationCancelled"
+        },
+        {
+          "$ref": "#/channels/commandes/messages/FleetConfigurationAccepted"
+        },
+        {
+          "$ref": "#/channels/commandes/messages/FleetConfigurationProgressed"
         }
       ]
     },
@@ -332,6 +346,22 @@
         "contentType": "application/json",
         "payload": {
           "$ref": "./schemas/PduSessionObservee.json"
+        }
+      },
+      "FleetConfigurationAccepted": {
+        "name": "FleetConfigurationAccepted",
+        "description": "Acceptation durable de la flotte. La causalite est nulle pour cet evenement racine HTTP.",
+        "contentType": "application/json",
+        "payload": {
+          "$ref": "./schemas/FleetConfigurationAccepted.json"
+        }
+      },
+      "FleetConfigurationProgressed": {
+        "name": "FleetConfigurationProgressed",
+        "description": "Instantane intermediaire n/N apres un resultat terminal applique. Une reprise peut faire reculer le compteur. Le resultat final couvre N/N.",
+        "contentType": "application/json",
+        "payload": {
+          "$ref": "./schemas/FleetConfigurationProgressed.json"
         }
       }
     }

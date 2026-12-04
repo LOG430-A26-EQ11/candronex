@@ -58,7 +58,9 @@ public class CommandeAccepteeConsumer {
         try {
             var arbre = json.readTree(message);
             String action = arbre.path("eventType").asText("");
-            if (java.util.Set.of("FleetConfigurationCompleted", "FleetConfigurationPartiallyCompleted", "FleetConfigurationCancelled").contains(action)) return;
+            if (java.util.Set.of("FleetConfigurationAccepted", "FleetConfigurationProgressed",
+                    "FleetConfigurationCompleted", "FleetConfigurationPartiallyCompleted",
+                    "FleetConfigurationCancelled").contains(action)) return;
             if (!action.isEmpty() && !action.equals("CommandeAcceptee") && !action.equals("RepriseConfigurationDemandee")
                     && !action.equals("AnnulationConfigurationDemandee")) throw new IllegalArgumentException("Type d'événement inconnu " + action);
             UUID identifiant = arbre.hasNonNull("eventId") ? UUID.fromString(arbre.path("eventId").asText()) : eventId;
