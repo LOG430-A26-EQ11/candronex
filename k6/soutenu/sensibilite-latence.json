@@ -1,0 +1,13 @@
+{
+  "decision": "C",
+  "status": "planned",
+  "variants": ["A", "B"],
+  "network_timeout_ms": 5000,
+  "profiles": [
+    {"name": "normal", "latency_min_ms": 300, "latency_max_ms": 1500, "mean_ms_theoretical": 900},
+    {"name": "slow_x2", "latency_min_ms": 600, "latency_max_ms": 3000, "mean_ms_theoretical": 1800},
+    {"name": "slow_x3", "latency_min_ms": 900, "latency_max_ms": 4500, "mean_ms_theoretical": 2700}
+  ],
+  "rule": "Comparer A/B pour chaque profil avec les autres paramètres identiques. Ne pas ajouter de pannes injectées au ralentissement. Débits et répétitions complémentaires à confirmer.",
+  "executed": false
+}
